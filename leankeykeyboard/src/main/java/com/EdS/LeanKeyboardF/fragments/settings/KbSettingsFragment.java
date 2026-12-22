@@ -20,8 +20,10 @@ public class KbSettingsFragment extends BaseSettingsFragment {
         LeanKeyPreferences prefs = LeanKeyPreferences.instance(context);
 
         addNextAction(R.string.activate_keyboard, () -> !prefs.isActivateKeyboardHidden(), () -> {
-            Intent intent = new Intent(getActivity(), KbActivationActivity.class);
-            startActivity(intent);
+            Context ctx = getContext();
+            if (ctx != null) {
+                startActivity(new Intent(ctx, KbActivationActivity.class));
+            }
         });
 
         addNextAction(R.string.change_layout, () -> startGuidedFragment(new KbLayoutFragment()));

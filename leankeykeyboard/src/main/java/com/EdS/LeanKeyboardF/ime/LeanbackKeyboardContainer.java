@@ -1416,6 +1416,10 @@ public class LeanbackKeyboardContainer {
 
     public void switchToNextKeyboard() {
         KeyboardData nextKeyboard = mKeyboardManager.next();
+        if (nextKeyboard == null) {
+            return;
+        }
+
         Keyboard currentKeyboard = mMainKeyboardView.getKeyboard();
 
         if (currentKeyboard != null &&
@@ -1436,6 +1440,10 @@ public class LeanbackKeyboardContainer {
     public void updateAddonKeyboard() {
         mKeyboardManager.load(); // force reload to fix such errors as invisible kbd
         KeyboardData keyboard = mKeyboardManager.get();
+        if (keyboard == null) {
+            return;
+        }
+
         mInitialMainKeyboard = keyboard.abcKeyboard;
         mAbcKeyboard = keyboard.abcKeyboard;
         mMainKeyboardView.setKeyboard(keyboard.abcKeyboard);

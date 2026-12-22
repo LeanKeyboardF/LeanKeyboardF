@@ -80,6 +80,9 @@ public class KbActivationActivity extends Activity {
             return;
         }
         final Bundle metaData = activityInfo.metaData;
+        if (metaData == null) {
+            return;
+        }
 
         String metaPackageName = metaData.getString(META_PACKAGE_NAME);
         String metaClassName = metaData.getString(META_CLASS_NAME);

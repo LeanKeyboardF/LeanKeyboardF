@@ -714,14 +714,11 @@ class LocaleScript {
             return "";
         }
 
-        String localeString = locale.toString();
-        String language = "";
-        String country = "";
-        if (localeString.contains("_")) {
-            String[] split = localeString.split("_");
-            language = split[0];
-            country = split[1];
-        } else language = localeString;
+        // locale.toString() can contain a script subtag (e.g. "sr_Latn_RS",
+        // "zh_Hant_TW") between language and country - split[1] would then
+        // be the script, not the country. Use the locale accessors instead.
+        String language = locale.getLanguage();
+        String country = locale.getCountry();
 
         Map<String, String> scripts = scriptsByLocale.get(language);
         if (scripts == null) {

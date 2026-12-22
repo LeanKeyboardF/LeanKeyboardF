@@ -118,7 +118,12 @@ public class LeanbackUtils {
     // avoid the same kind of length-cap bug that affected arrow-key
     // navigation on long text (yuliskov/LeanKeyboard#51) - a "current
     // word" is never realistically anywhere near that long.
-    private static final String WORD_BOUNDARY_CHARS = " \t\n.,!?;:()\"'\u2014\u2013";
+    // Include Japanese full-width punctuation and brackets so learned words
+    // and next-word suggestions split naturally in Japanese text too.
+    private static final String WORD_BOUNDARY_CHARS = " \t\n.,!?;:\"'\u2014\u2013"
+            + "、。，！？；：・"
+            + "（）［］｛｝〈〉《》「」『』【】〔〕〖〗〘〙〚〛"
+            + "…‥〜～";
     private static final int WORD_LOOKUP_WINDOW = 200;
 
     public static boolean isWordBoundary(char c) {

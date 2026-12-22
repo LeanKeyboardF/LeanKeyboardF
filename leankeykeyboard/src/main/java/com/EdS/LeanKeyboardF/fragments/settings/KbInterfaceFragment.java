@@ -19,7 +19,7 @@ public class KbInterfaceFragment extends BaseSettingsFragment {
     public void onAttach(Context context) {
         super.onAttach(context);
 
-        mPrefs = LeanKeyPreferences.instance(getActivity());
+        mPrefs = LeanKeyPreferences.instance(context);
 
         addCheckedAction(R.string.floating_keyboard, R.string.floating_keyboard_desc,
                 mPrefs::isFloatingKeyboard, this::onFloatingKeyboardToggled);
@@ -43,6 +43,11 @@ public class KbInterfaceFragment extends BaseSettingsFragment {
     // experimental feature - Cancel (or Back) reverts the checkbox back to
     // unchecked without changing the preference.
     private void onFloatingKeyboardToggled(boolean checked) {
+        Context context = getContext();
+        if (context == null) {
+            return;
+        }
+
         if (!checked) {
             mPrefs.setFloatingKeyboard(false);
             refreshActions(); // hides "Reset position"
@@ -50,7 +55,7 @@ public class KbInterfaceFragment extends BaseSettingsFragment {
             return;
         }
 
-        new AlertDialog.Builder(getActivity())
+        new AlertDialog.Builder(context)
                 .setTitle(R.string.floating_keyboard_warning_title)
                 .setMessage(R.string.floating_keyboard_warning_message)
                 .setPositiveButton(android.R.string.ok, (dialog, which) -> {
@@ -72,13 +77,19 @@ public class KbInterfaceFragment extends BaseSettingsFragment {
     // The keyboard reads this setting when it is shown, so nothing visibly
     // changes here - say so, instead of leaving people wondering.
     private void showAppliedHint() {
-        Toast.makeText(getActivity(), R.string.floating_keyboard_applies_hint, Toast.LENGTH_LONG).show();
+        Context context = getContext();
+        if (context != null) {
+            Toast.makeText(context, R.string.floating_keyboard_applies_hint, Toast.LENGTH_LONG).show();
+        }
     }
 
     private void onResetFloatingPosition() {
         mPrefs.resetFloatingOffset();
         refreshActions();
-        Toast.makeText(getActivity(), R.string.floating_position_reset, Toast.LENGTH_SHORT).show();
+        Context context = getContext();
+        if (context != null) {
+            Toast.makeText(context, R.string.floating_position_reset, Toast.LENGTH_SHORT).show();
+        }
     }
 
     @NonNull

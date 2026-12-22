@@ -334,26 +334,36 @@ public class LeanbackImeService extends KeyMapperImeService {
     // clipboard slot the OS itself keeps).
     // "゛゜" key of the Japanese layouts: replaces the character before the
     // cursor with its next form (か -> が, は -> ば -> ぱ, つ -> っ -> づ ...).
-    // Does nothing when text is selected, when there is no character before
-    // the cursor, or when that character has no other form.
+    // Does nothing when text is selected, when there is no kana before the
+    // cursor, or when that kana has no other form. Read enough UTF-16 units
+    // to include combining dakuten/handakuten and replace the whole grapheme.
     private void transformPreviousKana(InputConnection connection) {
         CharSequence selected = connection.getSelectedText(0);
         if (selected != null && selected.length() > 0) {
             return;
         }
 
-        CharSequence before = connection.getTextBeforeCursor(1, 0);
-        if (before == null || before.length() != 1) {
+        CharSequence before = connection.getTextBeforeCursor(2, 0);
+        if (before == null || before.length() == 0) {
             return;
         }
 
-        Character next = JapaneseKana.next(before.charAt(0));
+        int kanaIndex = before.length() - 1;
+        char last = before.charAt(kanaIndex);
+        if (last == '\u3099' || last == '\u309A' || last == '\uFF9E' || last == '\uFF9F') {
+            kanaIndex--;
+        }
+        if (kanaIndex < 0) {
+            return;
+        }
+
+        Character next = JapaneseKana.next(before.charAt(kanaIndex));
         if (next == null) {
             return;
         }
 
         connection.beginBatchEdit();
-        connection.deleteSurroundingText(1, 0);
+        connection.deleteSurroundingText(before.length(), 0);
         connection.commitText(String.valueOf(next), 1);
         connection.endBatchEdit();
     }
@@ -580,12 +590,18 @@ public class LeanbackImeService extends KeyMapperImeService {
                         int textLength = extractedText.text != null ? extractedText.text.length() : selEnd;
 
                         int newIndex;
-                        if (type == InputListener.ENTRY_TYPE_LEFT) {
-                            int from = Math.min(selStart, selEnd);
-                            newIndex = Math.max(0, from - 1);
+                        if (selStart != selEnd) {
+                            // An active selection collapses to the edge in
+                            // the direction of the arrow - same convention
+                            // as stock text fields - instead of stepping one
+                            // character past it.
+                            newIndex = type == InputListener.ENTRY_TYPE_LEFT
+                                    ? Math.min(selStart, selEnd)
+                                    : Math.max(selStart, selEnd);
+                        } else if (type == InputListener.ENTRY_TYPE_LEFT) {
+                            newIndex = Math.max(0, selStart - 1);
                         } else {
-                            int from = Math.max(selStart, selEnd);
-                            newIndex = Math.min(textLength, from + 1);
+                            newIndex = Math.min(textLength, selEnd + 1);
                         }
 
                         LeanbackDebugLog.d(this, TAG, "direction key: index: " + newIndex);

@@ -63,6 +63,10 @@ public class KeyboardManager {
             load();
         }
 
+        if (mAllKeyboards.isEmpty()) {
+            return null;
+        }
+
         ++mKeyboardIndex;
 
         mKeyboardIndex = mKeyboardIndex < mAllKeyboards.size() ? mKeyboardIndex : 0;
@@ -90,6 +94,15 @@ public class KeyboardManager {
         return mAllKeyboards.size() > 1;
     }
 
+    // True when at least one keyboard layout is loaded and usable.
+    public boolean hasKeyboards() {
+        if (mAllKeyboards == null) {
+            load();
+        }
+
+        return !mAllKeyboards.isEmpty();
+    }
+
     public int getIndex() {
         return mKeyboardIndex;
     }
@@ -106,7 +119,11 @@ public class KeyboardManager {
             load();
         }
 
-        if (mAllKeyboards.size() <= mKeyboardIndex) {
+        if (mAllKeyboards.isEmpty()) {
+            return null;
+        }
+
+        if (mKeyboardIndex < 0 || mKeyboardIndex >= mAllKeyboards.size()) {
             mKeyboardIndex = 0;
         }
 

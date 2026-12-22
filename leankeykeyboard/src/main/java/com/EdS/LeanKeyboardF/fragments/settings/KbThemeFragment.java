@@ -23,9 +23,14 @@ public class KbThemeFragment extends BaseSettingsFragment {
     @NonNull
     @Override
     public Guidance onCreateGuidance(Bundle savedInstanceState) {
-        String title = getActivity().getResources().getString(R.string.kb_theme);
-        String desc = getActivity().getResources().getString(R.string.kb_theme_desc);
-        Drawable icon = ContextCompat.getDrawable(getActivity(), R.drawable.ic_launcher);
+        Context context = mContext != null ? mContext : getActivity();
+        if (context == null) {
+            return new Guidance("", "", "", null);
+        }
+
+        String title = context.getResources().getString(R.string.kb_theme);
+        String desc = context.getResources().getString(R.string.kb_theme_desc);
+        Drawable icon = ContextCompat.getDrawable(context, R.drawable.ic_launcher);
 
         return new Guidance(
                 title,
@@ -43,6 +48,9 @@ public class KbThemeFragment extends BaseSettingsFragment {
 
         for (String theme : themes) {
             String[] split = theme.split("\\|");
+            if (split.length < 2) {
+                continue;
+            }
             String themeName = split[0];
             String themeId = split[1];
             addRadioAction(themeName, () -> currentTheme.equals(themeId), (checked) -> prefs.setCurrentTheme(themeId));

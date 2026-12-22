@@ -21,7 +21,7 @@ public class MiscFragment extends BaseSettingsFragment {
         super.onAttach(context);
 
         mContext = context;
-        mPrefs = LeanKeyPreferences.instance(getActivity());
+        mPrefs = LeanKeyPreferences.instance(context);
         addCheckedAction(R.string.keep_on_screen, R.string.keep_on_screen_desc, mPrefs::getForceShowKeyboard, mPrefs::setForceShowKeyboard);
         addCheckedAction(R.string.show_launcher_icon, R.string.show_launcher_icon_desc, this::getLauncherIconShown, this::setLauncherIconShown);
         addCheckedAction(R.string.enable_cyclic_navigation, R.string.enable_cyclic_navigation_desc, mPrefs::isCyclicNavigationEnabled, mPrefs::setCyclicNavigationEnabled);

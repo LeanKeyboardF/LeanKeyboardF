@@ -90,10 +90,19 @@ public class KeyboardWrapper extends Keyboard {
      */
     @Override
     public boolean equals(@Nullable Object obj) {
+        if (obj instanceof KeyboardWrapper) {
+            return mKeyboard.equals(((KeyboardWrapper) obj).mKeyboard);
+        }
+
         if (obj instanceof Keyboard) {
             return mKeyboard.equals(obj);
         }
 
         return false;
+    }
+
+    @Override
+    public int hashCode() {
+        return mKeyboard != null ? mKeyboard.hashCode() : super.hashCode();
     }
 }

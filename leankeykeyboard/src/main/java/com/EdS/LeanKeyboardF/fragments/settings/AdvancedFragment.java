@@ -23,7 +23,7 @@ public class AdvancedFragment extends BaseSettingsFragment {
     public void onAttach(Context context) {
         super.onAttach(context);
 
-        mPrefs = LeanKeyPreferences.instance(getActivity());
+        mPrefs = LeanKeyPreferences.instance(context);
 
         // Moved from MiscFragment as is: same strings, same preference.
         addCheckedAction(R.string.debug_logging, R.string.debug_logging_desc, mPrefs::isDebugLoggingEnabled, mPrefs::setDebugLoggingEnabled);

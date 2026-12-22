@@ -46,6 +46,9 @@ public class ResKeyboardFactory implements KeyboardFactory {
         // at least one kbd should be enabled
         if (result.isEmpty()) {
             KeyboardInfo defaultKbd = findDefaultKeyboard(infos);
+            if (defaultKbd == null) {
+                return result;
+            }
             result.add(createKeyboard(defaultKbd));
             defaultKbd.setEnabled(true);
             //ResKeyboardInfo.updateAllKeyboardInfos(mContext, infos);
@@ -55,6 +58,10 @@ public class ResKeyboardFactory implements KeyboardFactory {
     }
 
     private KeyboardInfo findDefaultKeyboard(List<KeyboardInfo> infos) {
+        if (infos.isEmpty()) {
+            return null;
+        }
+
         KeyboardInfo defaultKeyboard = infos.get(0);
 
         if (LeanKeyPreferences.instance(mContext).getAutodetectLayout()) {
@@ -83,6 +90,13 @@ public class ResKeyboardFactory implements KeyboardFactory {
             public Keyboard createAbcKeyboard() {
                 String prefix = info.isAzerty() ? "azerty_" : (info.isAbc() ? "abc_" : "qwerty_");
                 int kbResId = mContext.getResources().getIdentifier(prefix + langCode, "xml", mContext.getPackageName());
+                if (kbResId == 0) {
+                    // No layout XML for this language/variant (e.g. a newly
+                    // added entry in additional_languages) - fall back to the
+                    // root English layout instead of crashing on resource 0.
+                    Log.w(TAG, "Missing keyboard layout " + prefix + langCode + ", using qwerty_en_us");
+                    kbResId = R.xml.qwerty_en_us;
+                }
                 Keyboard keyboard = new Keyboard(mContext, kbResId);
                 Log.d(TAG, "Creating keyboard... " + info.getLangName());
                 return localizeKeys(keyboard, info);
@@ -110,7 +124,7 @@ public class ResKeyboardFactory implements KeyboardFactory {
         List<Key> keys = keyboard.getKeys();
 
         for (Key key : keys) {
-            if (key.codes[0] == LeanbackKeyboardView.ASCII_SPACE) {
+            if (key.codes != null && key.codes.length > 0 && key.codes[0] == LeanbackKeyboardView.ASCII_SPACE) {
                 localizeSpace(key, info);
                 break;
             }

@@ -189,7 +189,18 @@ public class LeanbackKeyboardController implements LeanbackKeyboardContainer.Voi
                 default:
                     Key key = mContainer.getKey(focus.type, focus.index);
                     if (key != null) {
-                        handleCommitKeyboardKey(key.codes[0], key.label);
+                        // Popup/mini-keyboard keys may carry no codes at all
+                        // (icon-only keys); fall back to the label's first
+                        // char - the same default AOSP Keyboard.Key applies.
+                        int code;
+                        if (key.codes != null && key.codes.length > 0) {
+                            code = key.codes[0];
+                        } else if (key.label != null && key.label.length() > 0) {
+                            code = key.label.charAt(0);
+                        } else {
+                            return;
+                        }
+                        handleCommitKeyboardKey(code, key.label);
                     }
             }
         }

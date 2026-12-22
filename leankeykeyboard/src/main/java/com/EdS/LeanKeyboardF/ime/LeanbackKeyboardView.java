@@ -189,7 +189,7 @@ public class LeanbackKeyboardView extends FrameLayout {
         paint.setColor(mKeyTextColor);
         canvas.drawARGB(0, 0, 0, 0);
         if (key.icon != null) {
-            if (key.codes[0] == NOT_A_KEY) {
+            if (key.codes != null && key.codes.length > 0 && key.codes[0] == NOT_A_KEY) {
                 switch (mShiftState) {
                     case SHIFT_OFF:
                         key.icon = ContextCompat.getDrawable(getContext(), R.drawable.ic_ime_shift_off);
@@ -217,7 +217,7 @@ public class LeanbackKeyboardView extends FrameLayout {
                 iconHeight = newSize;
             }
 
-            if (key.codes[0] == ASCII_SPACE && mSizeScale > 1.0f) {
+            if (key.codes != null && key.codes.length > 0 && key.codes[0] == ASCII_SPACE && mSizeScale > 1.0f) {
                 // space fix for large interface
                 float gap = getResources().getDimension(R.dimen.keyboard_horizontal_gap);
                 float gapDelta = (gap * mSizeScale) - gap;
@@ -458,6 +458,10 @@ public class LeanbackKeyboardView extends FrameLayout {
     }
 
     public void onKeyLongPress() {
+        if (mKeys == null || mFocusIndex < 0 || mFocusIndex >= mKeys.length) {
+            return;
+        }
+
         int popupResId = mKeys[mFocusIndex].key.popupResId;
 
         if (popupResId != 0) {
@@ -465,11 +469,21 @@ public class LeanbackKeyboardView extends FrameLayout {
             mMiniKeyboardOnScreen = true;
             List<Key> accentKeys = (new Keyboard(getContext(), popupResId)).getKeys();
             int totalAccentKeys = accentKeys.size();
+            if (totalAccentKeys == 0) {
+                dismissMiniKeyboard();
+                return;
+            }
+
             int baseIndex = mFocusIndex;
             int currentRow = mFocusIndex / mColCount;
             int nextRow = (mFocusIndex + totalAccentKeys) / mColCount;
             if (currentRow != nextRow) {
                 baseIndex = mColCount * nextRow - totalAccentKeys;
+            }
+
+            if (baseIndex < 0 || baseIndex + totalAccentKeys > mKeys.length) {
+                dismissMiniKeyboard();
+                return;
             }
 
             mBaseMiniKbIndex = baseIndex;
