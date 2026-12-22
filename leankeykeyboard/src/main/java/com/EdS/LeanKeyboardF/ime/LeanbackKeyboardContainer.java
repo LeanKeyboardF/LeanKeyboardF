@@ -1117,6 +1117,19 @@ public class LeanbackKeyboardContainer {
         return mVoiceButtonView.getVisibility() == View.VISIBLE;
     }
 
+    public void destroy() {
+        if (mSpeechRecognizer != null) {
+            try {
+                mSpeechRecognizer.cancel();
+                mSpeechRecognizer.setRecognitionListener(null);
+                mSpeechRecognizer.destroy();
+            } catch (RuntimeException ignored) {
+                // recognizer service may already be gone
+            }
+            mSpeechRecognizer = null;
+        }
+    }
+
     public void onInitInputView() {
         mRowAnchorY = Integer.MIN_VALUE;
         resetFocusCursor();

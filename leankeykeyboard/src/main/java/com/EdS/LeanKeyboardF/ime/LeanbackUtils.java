@@ -293,7 +293,7 @@ public class LeanbackUtils {
         BidiFormatter formatter = BidiFormatter.getInstance();
         int len = 0;
 
-        for (int i = 1; i < text.length(); i++) {
+        for (int i = 1; i <= text.length(); i++) {
             CharSequence charSequence = text.subSequence(len, i);
             if (formatter.isRtl(charSequence)) {
                 len++;

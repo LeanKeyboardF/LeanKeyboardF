@@ -305,8 +305,19 @@ public class TouchNavSpaceTracker {
                 div = count;
             }
 
-            float currX = sumX / (float) div;
-            float currY = sumY / (float) div;
+            float currX;
+            float currY;
+            if (div > 0) {
+                currX = sumX / (float) div;
+                currY = sumY / (float) div;
+            } else {
+                // Last pointer of a multi-touch gesture just lifted: there is
+                // no remaining pointer to average - keep the lifted pointer's
+                // own coordinates instead of producing NaN.
+                int lifted = event.getActionIndex();
+                currX = event.getX(lifted);
+                currY = event.getY(lifted);
+            }
             TouchNavSpaceTracker.PhysicalMotionEvent pe = new TouchNavSpaceTracker.PhysicalMotionEvent(event.getDeviceId(), tracker.getPhysicalX
                     (currX), tracker.getPhysicalX(currY), event.getEventTime());
             boolean var18 = false;

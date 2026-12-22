@@ -2,6 +2,8 @@ package com.EdS.LeanKeyboardF.utils;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 import android.preference.PreferenceManager;
 
 import org.json.JSONException;
@@ -47,6 +49,20 @@ public class LearningDictionary {
     private final SharedPreferences mPrefs;
     private final SharedPreferences mSettingsPrefs;
 
+    // The whole words/bigrams JSON used to be re-parsed from SharedPreferences
+    // on EVERY keystroke (suggestions) and every learned word (a full
+    // serialize+write per space). With the caps above that is tens of KB of
+    // JSON churn on the IME thread per character - visible typing lag once
+    // the dictionary grows. Keep the parsed objects in memory instead and
+    // flush to disk debounced; a crash loses at most the last ~500 ms of
+    // learned words, which is harmless for a suggestion dictionary.
+    private JSONObject mWordsJson;
+    private JSONObject mBigramsJson;
+    private boolean mDirty;
+    private final Handler mFlushHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mFlushRunnable = this::flushToDisk;
+    private static final long FLUSH_DELAY_MS = 500;
+
     public static synchronized LearningDictionary instance(Context context) {
         if (sInstance == null) {
             sInstance = new LearningDictionary(context.getApplicationContext());
@@ -89,18 +105,24 @@ public class LearningDictionary {
             return;
         }
 
+        JSONObject words = wordsJson();
         try {
-            JSONObject words = new JSONObject(mPrefs.getString(KEY_WORDS, "{}"));
             words.put(word, words.optInt(word, 0) + 1);
-
-            if (words.length() > MAX_WORDS) {
-                pruneLowestFrequency(words, MAX_WORDS);
-            }
-
-            mPrefs.edit().putString(KEY_WORDS, words.toString()).apply();
         } catch (JSONException e) {
             resetWords();
+            return;
         }
+
+        if (words.length() > MAX_WORDS) {
+            try {
+                pruneLowestFrequency(words, MAX_WORDS);
+            } catch (JSONException e) {
+                resetWords();
+                return;
+            }
+        }
+
+        scheduleFlush();
     }
 
     private boolean containsLetter(String s) {
@@ -129,13 +151,13 @@ public class LearningDictionary {
             return;
         }
 
-        try {
-            JSONObject bigrams = new JSONObject(mPrefs.getString(KEY_BIGRAMS, "{}"));
-            JSONObject targets = bigrams.optJSONObject(prevWord);
-            if (targets == null) {
-                targets = new JSONObject();
-            }
+        JSONObject bigrams = bigramsJson();
+        JSONObject targets = bigrams.optJSONObject(prevWord);
+        if (targets == null) {
+            targets = new JSONObject();
+        }
 
+        try {
             targets.put(nextWord, targets.optInt(nextWord, 0) + 1);
 
             if (targets.length() > MAX_BIGRAM_TARGETS_PER_KEY) {
@@ -147,11 +169,12 @@ public class LearningDictionary {
             if (bigrams.length() > MAX_BIGRAM_KEYS) {
                 pruneLowestFrequencyBigramKeys(bigrams, MAX_BIGRAM_KEYS);
             }
-
-            mPrefs.edit().putString(KEY_BIGRAMS, bigrams.toString()).apply();
         } catch (JSONException e) {
             resetBigrams();
+            return;
         }
+
+        scheduleFlush();
     }
 
     // Ranked (highest frequency first) words starting with prefix - used
@@ -164,23 +187,19 @@ public class LearningDictionary {
 
         String lowerPrefix = prefix.toLowerCase(Locale.ROOT);
 
-        try {
-            JSONObject words = new JSONObject(mPrefs.getString(KEY_WORDS, "{}"));
-            List<Map.Entry<String, Integer>> matches = new ArrayList<>();
-            Iterator<String> keys = words.keys();
-            while (keys.hasNext()) {
-                String word = keys.next();
-                if (!word.equalsIgnoreCase(prefix) && word.toLowerCase(Locale.ROOT).startsWith(lowerPrefix)) {
-                    matches.add(new AbstractMap.SimpleEntry<>(word, words.optInt(word, 0)));
-                }
+        JSONObject words = wordsJson();
+        List<Map.Entry<String, Integer>> matches = new ArrayList<>();
+        Iterator<String> keys = words.keys();
+        while (keys.hasNext()) {
+            String word = keys.next();
+            if (!word.equalsIgnoreCase(prefix) && word.toLowerCase(Locale.ROOT).startsWith(lowerPrefix)) {
+                matches.add(new AbstractMap.SimpleEntry<>(word, words.optInt(word, 0)));
             }
+        }
 
-            sortByValue(matches, true);
-            for (int i = 0; i < Math.min(max, matches.size()); i++) {
-                result.add(matches.get(i).getKey());
-            }
-        } catch (JSONException e) {
-            resetWords();
+        sortByValue(matches, true);
+        for (int i = 0; i < Math.min(max, matches.size()); i++) {
+            result.add(matches.get(i).getKey());
         }
 
         return result;
@@ -197,41 +216,90 @@ public class LearningDictionary {
 
         prevWord = prevWord.trim().toLowerCase(Locale.ROOT);
 
-        try {
-            JSONObject bigrams = new JSONObject(mPrefs.getString(KEY_BIGRAMS, "{}"));
-            JSONObject targets = bigrams.optJSONObject(prevWord);
-            if (targets == null) {
-                return result;
-            }
+        JSONObject bigrams = bigramsJson();
+        JSONObject targets = bigrams.optJSONObject(prevWord);
+        if (targets == null) {
+            return result;
+        }
 
-            List<Map.Entry<String, Integer>> matches = new ArrayList<>();
-            Iterator<String> keys = targets.keys();
-            while (keys.hasNext()) {
-                String word = keys.next();
-                matches.add(new AbstractMap.SimpleEntry<>(word, targets.optInt(word, 0)));
-            }
+        List<Map.Entry<String, Integer>> matches = new ArrayList<>();
+        Iterator<String> keys = targets.keys();
+        while (keys.hasNext()) {
+            String word = keys.next();
+            matches.add(new AbstractMap.SimpleEntry<>(word, targets.optInt(word, 0)));
+        }
 
-            sortByValue(matches, true);
-            for (int i = 0; i < Math.min(max, matches.size()); i++) {
-                result.add(matches.get(i).getKey());
-            }
-        } catch (JSONException e) {
-            resetBigrams();
+        sortByValue(matches, true);
+        for (int i = 0; i < Math.min(max, matches.size()); i++) {
+            result.add(matches.get(i).getKey());
         }
 
         return result;
     }
 
     public synchronized void clear() {
+        mFlushHandler.removeCallbacks(mFlushRunnable);
+        mWordsJson = null;
+        mBigramsJson = null;
+        mDirty = false;
         mPrefs.edit().clear().apply();
+    }
+
+    // Parsed-once caches. A corrupt stored value resets that section and
+    // starts from an empty object, same as the old catch-and-reset did.
+    private JSONObject wordsJson() {
+        if (mWordsJson == null) {
+            mWordsJson = loadJson(KEY_WORDS);
+        }
+        return mWordsJson;
+    }
+
+    private JSONObject bigramsJson() {
+        if (mBigramsJson == null) {
+            mBigramsJson = loadJson(KEY_BIGRAMS);
+        }
+        return mBigramsJson;
+    }
+
+    private JSONObject loadJson(String key) {
+        try {
+            return new JSONObject(mPrefs.getString(key, "{}"));
+        } catch (JSONException e) {
+            mPrefs.edit().remove(key).apply();
+            return new JSONObject();
+        }
+    }
+
+    private void scheduleFlush() {
+        mDirty = true;
+        mFlushHandler.removeCallbacks(mFlushRunnable);
+        mFlushHandler.postDelayed(mFlushRunnable, FLUSH_DELAY_MS);
+    }
+
+    private synchronized void flushToDisk() {
+        if (!mDirty) {
+            return;
+        }
+        mDirty = false;
+
+        SharedPreferences.Editor editor = mPrefs.edit();
+        if (mWordsJson != null) {
+            editor.putString(KEY_WORDS, mWordsJson.toString());
+        }
+        if (mBigramsJson != null) {
+            editor.putString(KEY_BIGRAMS, mBigramsJson.toString());
+        }
+        editor.apply();
     }
 
     private void resetWords() {
         mPrefs.edit().remove(KEY_WORDS).apply();
+        mWordsJson = null;
     }
 
     private void resetBigrams() {
         mPrefs.edit().remove(KEY_BIGRAMS).apply();
+        mBigramsJson = null;
     }
 
     private void pruneLowestFrequency(JSONObject map, int maxSize) throws JSONException {

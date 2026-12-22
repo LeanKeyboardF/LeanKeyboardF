@@ -143,7 +143,7 @@ public class BitmapSoundLevelView extends View {
             }
 
             final int centerX = mCenterTranslationX + getWidth() / 2;
-            final int centerY = mCenterTranslationY + getWidth() / 2;
+            final int centerY = mCenterTranslationY + getHeight() / 2;
             int size;
             if (mTrailLevel != null) {
                 size = (centerX - mMinimumLevelSize) * mPeakLevel / 100 + mMinimumLevelSize;

@@ -1052,6 +1052,16 @@ public class LeanbackKeyboardController implements LeanbackKeyboardContainer.Voi
         tracker.setKeyEventListener(mTouchEventListener);
     }
 
+    public void onDestroy() {
+        if (mHandler != null) {
+            mHandler.removeCallbacks(this);
+        }
+
+        if (mContainer != null) {
+            mContainer.destroy();
+        }
+    }
+
     public void initKeyboards() {
         mContainer.initKeyboards();
     }

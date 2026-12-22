@@ -61,6 +61,17 @@ public class ThemeManager {
             int enterFontColorResId = resources.getIdentifier("enter_key_font_color_" + resourceThemeId, "color", mContext.getPackageName());
             int keyTextColorResId = resources.getIdentifier("key_text_default_" + resourceThemeId, "color", mContext.getPackageName());
 
+            // A theme missing any of its color resources resolves id 0,
+            // which ContextCompat.getColor() would crash on - fall back to
+            // the default palette for the whole set instead.
+            if (keyboardBackgroundResId == 0 || candidateBackgroundResId == 0
+                    || enterFontColorResId == 0 || keyTextColorResId == 0) {
+                keyboardBackgroundResId = R.color.keyboard_background;
+                candidateBackgroundResId = R.color.candidate_background;
+                enterFontColorResId = R.color.enter_key_font_color;
+                keyTextColorResId = R.color.key_text_default;
+            }
+
             applyKeyboardColors(
                     keyboardBackgroundResId,
                     candidateBackgroundResId,
@@ -89,7 +100,9 @@ public class ThemeManager {
         } else {
             Resources resources = mContext.getResources();
             int candidateFontColorResId = resources.getIdentifier("candidate_font_color_" + themeId.toLowerCase(Locale.ROOT), "color", mContext.getPackageName());
-            applySuggestionsColors(candidateFontColorResId);
+            applySuggestionsColors(candidateFontColorResId != 0
+                    ? candidateFontColorResId
+                    : R.color.candidate_font_color);
         }
     }
 

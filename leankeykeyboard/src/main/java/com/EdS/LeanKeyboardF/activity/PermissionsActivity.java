@@ -19,6 +19,13 @@ public class PermissionsActivity extends FragmentActivity {
     protected void onStop() {
         super.onStop();
 
+        // A configuration change (rotation, multi-window) is not a settings
+        // change - restarting the IME service for it just flickers the
+        // keyboard for no reason.
+        if (isChangingConfigurations()) {
+            return;
+        }
+
         // restart kbd service
         Intent intent = new Intent(this, RestartServiceReceiver.class);
         intent.setAction(RestartServiceReceiver.ACTION_RESTART_SERVICE);

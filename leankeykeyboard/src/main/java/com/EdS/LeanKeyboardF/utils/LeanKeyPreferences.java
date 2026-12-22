@@ -38,7 +38,7 @@ public final class LeanKeyPreferences {
     private final Context mContext;
     private SharedPreferences mPrefs;
 
-    public static LeanKeyPreferences instance(Context ctx) {
+    public static synchronized LeanKeyPreferences instance(Context ctx) {
         if (sInstance == null)
             sInstance = new LeanKeyPreferences(ctx);
         return sInstance;

@@ -197,7 +197,13 @@ public class RecognizerView extends RelativeLayout {
 
         private SavedState(Parcel var1) {
             super(var1);
-            this.mState = RecognizerView.State.valueOf(var1.readString());
+            try {
+                this.mState = RecognizerView.State.valueOf(var1.readString());
+            } catch (IllegalArgumentException | NullPointerException e) {
+                // Saved state from an older/newer build (or an empty parcel)
+                // must not crash the view on restore.
+                this.mState = RecognizerView.State.NOT_LISTENING;
+            }
         }
 
         public SavedState(Parcelable var1) {

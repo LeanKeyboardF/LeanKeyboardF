@@ -139,6 +139,10 @@ public class LeanbackImeService extends KeyMapperImeService {
             // service is going away anyway
         }
 
+        if (mKeyboardController != null) {
+            mKeyboardController.onDestroy();
+        }
+
         super.onDestroy();
     }
 
