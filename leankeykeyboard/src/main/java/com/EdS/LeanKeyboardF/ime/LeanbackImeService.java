@@ -3,6 +3,7 @@ package com.EdS.LeanKeyboardF.ime;
 import android.annotation.SuppressLint;
 import android.app.Service;
 import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.inputmethodservice.InputMethodService;
 import android.os.Build.VERSION;
@@ -188,8 +189,10 @@ public class LeanbackImeService extends KeyMapperImeService {
     // True when the suggestions row shows Learn Keyboard's predictions
     // (never in password fields, never when the feature is switched off).
     private boolean isLearnedSuggestionsActive() {
+        EditorInfo info = getCurrentInputEditorInfo();
         return LeanKeyPreferences.instance(this).isLearnKeyboardEnabled()
-                && !LeanbackUtils.isPasswordField(getCurrentInputEditorInfo());
+                && LeanbackUtils.isTextInputField(info)
+                && !LeanbackUtils.isPasswordField(info);
     }
 
     // Called right after a word-boundary character (space, punctuation)
@@ -201,7 +204,8 @@ public class LeanbackImeService extends KeyMapperImeService {
             return;
         }
 
-        if (LeanbackUtils.isPasswordField(getCurrentInputEditorInfo())) {
+        EditorInfo info = getCurrentInputEditorInfo();
+        if (!LeanbackUtils.isTextInputField(info) || LeanbackUtils.isPasswordField(info)) {
             return;
         }
 
@@ -366,8 +370,15 @@ public class LeanbackImeService extends KeyMapperImeService {
             return;
         }
 
+        // Only the kana grapheme may be replaced - `before` is a look-back
+        // window of up to 2 UTF-16 units, so deleting all of it would also
+        // eat the character sitting in front of the kana ("xか" -> "が"
+        // must not lose the "x"). The grapheme is 2 units when it ends in a
+        // combining dakuten/handakuten mark, 1 otherwise.
+        int graphemeLength = before.length() - kanaIndex;
+
         connection.beginBatchEdit();
-        connection.deleteSurroundingText(before.length(), 0);
+        connection.deleteSurroundingText(graphemeLength, 0);
         connection.commitText(String.valueOf(next), 1);
         connection.endBatchEdit();
     }
@@ -465,6 +476,11 @@ public class LeanbackImeService extends KeyMapperImeService {
                     break;
                 case InputListener.ENTRY_TYPE_SUGGESTION:
                 case InputListener.ENTRY_TYPE_VOICE:
+                    if (text == null) {
+                        // A stale or empty suggestion cell - nothing to insert.
+                        updateSuggestions = false;
+                        break;
+                    }
                     clearSuggestionsDelayed();
                     if (!mSuggestionsFactory.shouldSuggestionsAmend()) {
                         // Only delete the current word being replaced -
@@ -484,8 +500,10 @@ public class LeanbackImeService extends KeyMapperImeService {
                     connection.commitText(text, 1);
                     mEnterSpaceBeforeCommitting = true;
 
+                    EditorInfo currentInfo = getCurrentInputEditorInfo();
                     if (LeanKeyPreferences.instance(this).isLearnKeyboardEnabled()
-                            && !LeanbackUtils.isPasswordField(getCurrentInputEditorInfo())) {
+                            && LeanbackUtils.isTextInputField(currentInfo)
+                            && !LeanbackUtils.isPasswordField(currentInfo)) {
                         learnPhrase(text.toString());
                     }
 
@@ -522,6 +540,10 @@ public class LeanbackImeService extends KeyMapperImeService {
                     // delete/replace whatever is around the cursor, it
                     // just inserts the picked text at the current
                     // position (like a real paste).
+                    if (text == null) {
+                        updateSuggestions = false;
+                        break;
+                    }
                     clearSuggestionsDelayed();
                     connection.commitText(text, 1);
                     // Make the picked item the current system clipboard
@@ -666,14 +688,119 @@ public class LeanbackImeService extends KeyMapperImeService {
                 android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
         params.bottomMargin = getResources().getDimensionPixelSize(R.dimen.floating_keyboard_bottom_margin);
 
-        FrameLayout wrapper = new FrameLayout(this);
-        wrapper.setClipChildren(false);
+        FloatingInputFrame wrapper = new FloatingInputFrame(this);
         wrapper.addView(root, params);
 
         mFloatingRoot = root;
         applyFloatingPosition();
 
+        // The stored offset can only be clamped once the panel has a size
+        // (first show after a rebuild, screen size or panel size change).
+        wrapper.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            v.post(() -> {
+                if (mFloatingRoot != null && mFloatingRoot.getParent() == v) {
+                    applyFloatingPosition();
+                }
+            });
+        });
+
         return wrapper;
+    }
+
+    // Width of the area the floating panel can be positioned inside: the
+    // system wraps our view in a frame as wide as the IME window. Falls back
+    // to the screen width before the first layout.
+    private int getFloatingContainerWidth(View panel) {
+        View parent = panel != null && panel.getParent() instanceof View ? (View) panel.getParent() : null;
+        if (parent != null && parent.getWidth() > 0) {
+            return parent.getWidth();
+        }
+        return getResources().getDisplayMetrics().widthPixels;
+    }
+
+    // Frame around the floating panel. While "Move" mode is on, a touch drag
+    // on the panel moves it (the remote arrow keys do the same through
+    // handleMoveModeKeyDown). When move mode is off this class does nothing
+    // and touches reach the keyboard as usual.
+    private class FloatingInputFrame extends FrameLayout {
+        private final int mTouchSlop;
+        private float mDownRawX;
+        private float mDownRawY;
+        private int mStartX;
+        private int mStartY;
+        private boolean mDragging;
+
+        FloatingInputFrame(Context context) {
+            super(context);
+            mTouchSlop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
+            setClipChildren(false);
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(MotionEvent ev) {
+            if (mKeyboardController == null || !mKeyboardController.isMoveMode()) {
+                mDragging = false;
+                return false;
+            }
+
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    mDownRawX = ev.getRawX();
+                    mDownRawY = ev.getRawY();
+                    LeanKeyPreferences prefs = LeanKeyPreferences.instance(LeanbackImeService.this);
+                    mStartX = prefs.getFloatingOffsetX();
+                    mStartY = prefs.getFloatingOffsetY();
+                    mDragging = false;
+                    // Do not take the gesture yet: a plain tap must still
+                    // reach the key or the Move button under the finger.
+                    return false;
+                case MotionEvent.ACTION_MOVE:
+                    if (!mDragging
+                            && (Math.abs(ev.getRawX() - mDownRawX) > mTouchSlop
+                            || Math.abs(ev.getRawY() - mDownRawY) > mTouchSlop)) {
+                        mDragging = true;
+                        return true;
+                    }
+                    return mDragging;
+                default:
+                    return false;
+            }
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent ev) {
+            if (mKeyboardController == null || !mKeyboardController.isMoveMode()) {
+                return super.onTouchEvent(ev);
+            }
+
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    // The touch started outside the panel content (e.g. in
+                    // the margin around it): drag from here directly.
+                    mDownRawX = ev.getRawX();
+                    mDownRawY = ev.getRawY();
+                    LeanKeyPreferences downPrefs = LeanKeyPreferences.instance(LeanbackImeService.this);
+                    mStartX = downPrefs.getFloatingOffsetX();
+                    mStartY = downPrefs.getFloatingOffsetY();
+                    mDragging = true;
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (mDragging) {
+                        int dx = Math.round(ev.getRawX() - mDownRawX);
+                        int dy = Math.round(ev.getRawY() - mDownRawY);
+                        LeanKeyPreferences prefs = LeanKeyPreferences.instance(LeanbackImeService.this);
+                        prefs.setFloatingOffset(mStartX + dx, mStartY - dy);
+                        applyFloatingPosition();
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    mDragging = false;
+                    return true;
+                default:
+                    return true;
+            }
+        }
     }
 
     @Override
@@ -793,10 +920,15 @@ public class LeanbackImeService extends KeyMapperImeService {
         int height = panel.getHeight();
         if (width > 0 && height > 0) {
             DisplayMetrics metrics = getResources().getDisplayMetrics();
-            int maxX = Math.max(0, (metrics.widthPixels - width) / 2);
+            int maxX = Math.max(0, (getFloatingContainerWidth(panel) - width) / 2);
             int maxY = Math.max(0, metrics.heightPixels - height - base);
             x = Math.max(-maxX, Math.min(maxX, x));
             y = Math.max(0, Math.min(maxY, y));
+            // Remember the clamped value too, otherwise a drag past the edge
+            // would keep accumulating an off-screen offset.
+            if (x != prefs.getFloatingOffsetX() || y != prefs.getFloatingOffsetY()) {
+                prefs.setFloatingOffset(x, y);
+            }
         }
 
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) panel.getLayoutParams();
@@ -840,9 +972,15 @@ public class LeanbackImeService extends KeyMapperImeService {
         }
     }
 
-    // "Move" button pressed: arrow keys now move the keyboard.
+    // "Move" button pressed: arrow keys (or a touch drag on the panel) now
+    // move the keyboard. Pressing it again leaves the mode.
     private void enterMoveMode() {
-        if (!LeanKeyPreferences.instance(this).isFloatingKeyboard()) {
+        if (!LeanKeyPreferences.instance(this).isFloatingKeyboard() || mKeyboardController == null) {
+            return;
+        }
+
+        if (mKeyboardController.isMoveMode()) {
+            exitMoveMode();
             return;
         }
 
@@ -918,7 +1056,7 @@ public class LeanbackImeService extends KeyMapperImeService {
         int base = getResources().getDimensionPixelSize(R.dimen.floating_keyboard_bottom_margin);
 
         LeanKeyPreferences prefs = LeanKeyPreferences.instance(this);
-        int maxX = Math.max(0, (metrics.widthPixels - panel.getWidth()) / 2);
+        int maxX = Math.max(0, (getFloatingContainerWidth(panel) - panel.getWidth()) / 2);
         int maxY = Math.max(0, metrics.heightPixels - panel.getHeight() - base);
         int x = Math.max(-maxX, Math.min(maxX, prefs.getFloatingOffsetX() + dx * step));
         int y = Math.max(0, Math.min(maxY, prefs.getFloatingOffsetY() + raise * step));
@@ -931,7 +1069,8 @@ public class LeanbackImeService extends KeyMapperImeService {
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         // "Move" mode of the floating keyboard takes the arrow keys (and
         // OK/Back to finish) before anything else sees them.
-        if (isInputViewShown() && mKeyboardController.isMoveMode() && handleMoveModeKeyDown(keyCode, event)) {
+        if (mKeyboardController != null && mKeyboardController.isMoveMode()
+                && handleMoveModeKeyDown(keyCode, event)) {
             return true;
         }
 
@@ -1035,6 +1174,12 @@ public class LeanbackImeService extends KeyMapperImeService {
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
 
+        // A new field must not keep the previous field's move mode.
+        if (mKeyboardController != null && mKeyboardController.isMoveMode()) {
+            exitMoveMode();
+        }
+        mMoveKeysDown.clear();
+
         // "Floating keyboard" (Misc settings) is only read once, when the
         // controller/root view are built in onInitializeInterface() -
         // which Android normally calls again only on a config change
@@ -1065,6 +1210,16 @@ public class LeanbackImeService extends KeyMapperImeService {
             onInitializeInterface();
             mInputView = createInputView();
             setInputView(mInputView);
+
+            // The controller, container and suggestions factory were just
+            // rebuilt as fresh objects. Hand them the current field again,
+            // otherwise the adaptive keyboard layout, enter-key label and
+            // suggestion/voice flags would revert to their defaults.
+            if (info != null) {
+                mEnterSpaceBeforeCommitting = false;
+                mSuggestionsFactory.onStartInput(info);
+                mKeyboardController.onStartInput(info);
+            }
         }
 
         mKeyboardController.onStartInputView();

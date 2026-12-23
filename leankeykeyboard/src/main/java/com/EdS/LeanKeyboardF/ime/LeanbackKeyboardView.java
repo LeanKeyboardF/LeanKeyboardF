@@ -233,7 +233,7 @@ public class LeanbackKeyboardView extends FrameLayout {
             // become nearly invisible - tint them with the same color
             // used for letter/number key labels so they follow whatever
             // theme is active.
-            boolean isActiveClipboardKey = mClipboardBufferActive && key.codes.length > 0 && key.codes[0] == KEYCODE_CLIPBOARD;
+            boolean isActiveClipboardKey = mClipboardBufferActive && key.codes != null && key.codes.length > 0 && key.codes[0] == KEYCODE_CLIPBOARD;
             int iconTintColor = isActiveClipboardKey ? 0xFF4CAF50 /* green */ : mKeyTextColor;
             key.icon.setColorFilter(new PorterDuffColorFilter(iconTintColor, PorterDuff.Mode.SRC_IN));
 
@@ -340,7 +340,9 @@ public class LeanbackKeyboardView extends FrameLayout {
     }
 
     public Key getFocusedKey() {
-        return mFocusIndex == -1 ? null : mKeys[mFocusIndex].key;
+        return mKeys != null && mFocusIndex >= 0 && mFocusIndex < mKeys.length
+                ? mKeys[mFocusIndex].key
+                : null;
     }
 
     public Key getKey(int index) {
@@ -360,67 +362,53 @@ public class LeanbackKeyboardView extends FrameLayout {
      * @return index of the key
      */
     public int getNearestIndex(final float x, final float y) {
-        int result;
-        if (mKeys != null && mKeys.length != 0) {
-            // Focus can be restored while a view is being re-laid out (for
-            // example after switching the keyboard layer). Avoid dividing by
-            // zero before Android has supplied its measured size.
-            if (mColCount <= 0 || mRowCount <= 0) {
-                return 0;
-            }
-            float paddingLeft = (float) getPaddingLeft();
-            float paddingTop = (float) getPaddingTop();
-            float kbHeight = (float) (getMeasuredHeight() - getPaddingTop() - getPaddingBottom());
-            float kbWidth = (float) (getMeasuredWidth() - getPaddingLeft() - getPaddingRight());
-            if (kbHeight <= 0f || kbWidth <= 0f) {
-                return 0;
-            }
-            final int rows = getRowCount();
-            final int cols = getColCount();
-            final int indexVert = (int) ((y - paddingTop) / kbHeight * (float) rows);
-            if (indexVert < 0) {
-                result = 0;
-            } else {
-                result = indexVert;
-                if (indexVert >= rows) {
-                    result = rows - 1;
-                }
-            }
-
-            final int indexHoriz = (int) ((x - paddingLeft) / kbWidth * (float) cols);
-            int indexFull;
-            if (indexHoriz < 0) {
-                indexFull = 0;
-            } else {
-                indexFull = indexHoriz;
-                if (indexHoriz >= cols) {
-                    indexFull = cols - 1;
-                }
-            }
-
-            indexFull += mColCount * result;
-            result = indexFull;
-            if (indexFull > ASCII_PERIOD) { // key goes beyond space
-                if (indexFull < (ASCII_PERIOD + ASCII_PERIOD_LEN)) {  // key stays within space boundary
-                    result = ASCII_PERIOD;
-                }
-            }
-
-            indexFull = result;
-            if (result >= (ASCII_PERIOD + ASCII_PERIOD_LEN)) { // is key position after space?
-                indexFull = result - ASCII_PERIOD_LEN + 1;
-            }
-
-            if (indexFull < 0) {
-                return 0;
-            }
-
-            result = Math.max(0, Math.min(indexFull, mKeys.length - 1));
-        } else {
-            result = 0;
+        if (mKeys == null || mKeys.length == 0) {
+            return 0;
         }
 
-        return result;
+        // Hit-test the real key rectangles instead of assuming a fixed 11x5
+        // grid. Works for every layout: letter, symbol, number, datetime and
+        // email keyboards all have different row and column counts/widths.
+        final float px = x - getPaddingLeft();
+        final float py = y - getPaddingTop();
+        int bestIndex = -1;
+        float bestDistance = Float.MAX_VALUE;
+
+        for (int i = 0; i < mKeys.length; i++) {
+            Key key = mKeys[i].key;
+            if (key == null || key.width <= 0 || key.height <= 0) {
+                continue;
+            }
+
+            float dx;
+            if (px < key.x) {
+                dx = key.x - px;
+            } else if (px > key.x + key.width) {
+                dx = px - (key.x + key.width);
+            } else {
+                dx = 0f;
+            }
+
+            float dy;
+            if (py < key.y) {
+                dy = key.y - py;
+            } else if (py > key.y + key.height) {
+                dy = py - (key.y + key.height);
+            } else {
+                dy = 0f;
+            }
+
+            float distance = dx * dx + dy * dy;
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                bestIndex = i;
+                if (distance == 0f) {
+                    return i;
+                }
+            }
+        }
+
+        return bestIndex < 0 ? 0 : bestIndex;
     }
 
     public int getRowCount() {
@@ -432,11 +420,13 @@ public class LeanbackKeyboardView extends FrameLayout {
     }
 
     public void invalidateAllKeys() {
-        createKeyImageViews(mKeys);
+        if (mKeys != null) {
+            createKeyImageViews(mKeys);
+        }
     }
 
     public void invalidateKey(int keyIndex) {
-        if (mKeys != null && keyIndex >= 0 && keyIndex < mKeys.length) {
+        if (mKeys != null && mKeyImageViews != null && keyIndex >= 0 && keyIndex < mKeys.length) {
             if (mKeyImageViews[keyIndex] != null) {
                 removeView(mKeyImageViews[keyIndex]);
             }
@@ -474,14 +464,27 @@ public class LeanbackKeyboardView extends FrameLayout {
                 return;
             }
 
+            // Keep the popup keys inside the focused key's row. The row is
+            // taken from the keys' real positions instead of the fixed
+            // columnCount attribute: adaptive layouts (number, datetime,
+            // email) have different column counts per row.
+            Key focusKey = mKeys[mFocusIndex].key;
+            int rowStart = mFocusIndex;
+            while (rowStart > 0 && mKeys[rowStart - 1].key != null
+                    && mKeys[rowStart - 1].key.y == focusKey.y) {
+                rowStart--;
+            }
+            int rowEnd = mFocusIndex;
+            while (rowEnd + 1 < mKeys.length && mKeys[rowEnd + 1].key != null
+                    && mKeys[rowEnd + 1].key.y == focusKey.y) {
+                rowEnd++;
+            }
             int baseIndex = mFocusIndex;
-            int currentRow = mFocusIndex / mColCount;
-            int nextRow = (mFocusIndex + totalAccentKeys) / mColCount;
-            if (currentRow != nextRow) {
-                baseIndex = mColCount * nextRow - totalAccentKeys;
+            if (mFocusIndex - rowStart + totalAccentKeys > rowEnd - rowStart + 1) {
+                baseIndex = rowEnd + 1 - totalAccentKeys;
             }
 
-            if (baseIndex < 0 || baseIndex + totalAccentKeys > mKeys.length) {
+            if (baseIndex < rowStart || baseIndex + totalAccentKeys > rowEnd + 1) {
                 dismissMiniKeyboard();
                 return;
             }
@@ -604,6 +607,13 @@ public class LeanbackKeyboardView extends FrameLayout {
 
     public void setKeyboard(Keyboard keyboard) {
         mKeyboard = keyboard;
+        if (mKeyboard == null) {
+            mKeys = null;
+            return;
+        }
+        // The old focus index/view pointed at the previous keyboard's views.
+        mFocusIndex = -1;
+        mCurrentFocusView = null;
         setKeys(mKeyboard.getKeys());
         int state = mShiftState;
         mShiftState = -1;
@@ -622,13 +632,15 @@ public class LeanbackKeyboardView extends FrameLayout {
      */
     public void setShiftState(int state) {
         if (mShiftState != state) {
-            switch (state) {
-                case SHIFT_OFF:
-                    mKeyboard.setShifted(false);
-                    break;
-                case SHIFT_ON:
-                case SHIFT_LOCKED:
-                    mKeyboard.setShifted(true);
+            if (mKeyboard != null) {
+                switch (state) {
+                    case SHIFT_OFF:
+                        mKeyboard.setShifted(false);
+                        break;
+                    case SHIFT_ON:
+                    case SHIFT_LOCKED:
+                        mKeyboard.setShifted(true);
+                }
             }
 
             mShiftState = state;

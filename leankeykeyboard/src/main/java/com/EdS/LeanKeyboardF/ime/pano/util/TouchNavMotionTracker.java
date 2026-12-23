@@ -100,9 +100,15 @@ public class TouchNavMotionTracker {
 
     public boolean computeVelocity() {
         mVelocityTracker.computeCurrentVelocity(1000);
-        mVelX = Math.min(mMaxFlingVelocityX, mVelocityTracker.getXVelocity());
-        mVelY = Math.min(mMaxFlingVelocityY, mVelocityTracker.getYVelocity());
+        // Clamp both directions: Math.min() alone lets arbitrarily large
+        // negative velocities through, producing unbounded flings.
+        mVelX = clamp(mVelocityTracker.getXVelocity(), mMaxFlingVelocityX);
+        mVelY = clamp(mVelocityTracker.getYVelocity(), mMaxFlingVelocityY);
         return Math.abs(mVelX) > mMinFlingVelocityX || Math.abs(mVelY) > mMinFlingVelocityY;
+    }
+
+    private static float clamp(float value, float maxAbs) {
+        return Math.max(-maxAbs, Math.min(maxAbs, value));
     }
 
     public MotionEvent getDownEvent() {

@@ -110,4 +110,6 @@
     <string name="size_normal">Običajna</string>
     <string name="size_large">Velika</string>
     <string name="size_xlarge">Zelo velika</string>
+    <string name="adaptive_keyboard">Prilagodi tipkovnico polju</string>
+    <string name="adaptive_keyboard_desc">Samodejno izbere številčno, telefonsko, datumsko ali e-poštno tipkovnico za aktivno polje</string>
 </resources>

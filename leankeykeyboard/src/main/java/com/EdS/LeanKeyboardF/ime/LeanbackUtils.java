@@ -1,6 +1,7 @@
 package com.EdS.LeanKeyboardF.ime;
 
 import android.content.Context;
+import android.os.SystemClock;
 import android.text.InputType;
 import android.util.DisplayMetrics;
 import android.view.KeyEvent;
@@ -20,7 +21,56 @@ public class LeanbackUtils {
     private static final String TAG = LeanbackUtils.class.getSimpleName();
 
     public static int getImeAction(EditorInfo info) {
+        if (info == null) {
+            return EditorInfo.IME_ACTION_NONE;
+        }
         return info.imeOptions & (EditorInfo.IME_FLAG_NO_ENTER_ACTION | EditorInfo.IME_MASK_ACTION);
+    }
+
+    public static final int FIELD_MODE_TEXT = 0;
+    public static final int FIELD_MODE_NUMBER = 1;
+    public static final int FIELD_MODE_PHONE = 2;
+    public static final int FIELD_MODE_DATETIME = 3;
+    public static final int FIELD_MODE_EMAIL = 4;
+
+    /**
+     * Which kind of keyboard fits the active field. Used by the adaptive
+     * keyboard setting to pick a matching layout.
+     */
+    public static int getFieldMode(EditorInfo info) {
+        if (info == null) {
+            return FIELD_MODE_TEXT;
+        }
+
+        switch (info.inputType & InputType.TYPE_MASK_CLASS) {
+            case InputType.TYPE_CLASS_NUMBER:
+                return FIELD_MODE_NUMBER;
+            case InputType.TYPE_CLASS_PHONE:
+                return FIELD_MODE_PHONE;
+            case InputType.TYPE_CLASS_DATETIME:
+                return FIELD_MODE_DATETIME;
+            case InputType.TYPE_CLASS_TEXT:
+                if (!isPasswordField(info)) {
+                    int variation = getInputTypeVariation(info);
+                    if (variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+                            || variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS) {
+                        return FIELD_MODE_EMAIL;
+                    }
+                }
+                return FIELD_MODE_TEXT;
+            default:
+                return FIELD_MODE_TEXT;
+        }
+    }
+
+    // True for ordinary text fields (including fields that report no type).
+    // Number, phone and date fields must not get word learning/suggestions.
+    public static boolean isTextInputField(EditorInfo info) {
+        if (info == null) {
+            return true;
+        }
+        int cls = info.inputType & InputType.TYPE_MASK_CLASS;
+        return cls == InputType.TYPE_CLASS_TEXT || cls == InputType.TYPE_NULL;
     }
 
     /**
@@ -29,6 +79,9 @@ public class LeanbackUtils {
      * @return constant e.g. {@link InputType#TYPE_CLASS_TEXT InputType.TYPE_CLASS_TEXT}
      */
     public static int getInputTypeClass(EditorInfo info) {
+        if (info == null) {
+            return InputType.TYPE_NULL;
+        }
         return info.inputType & InputType.TYPE_MASK_CLASS;
     }
 
@@ -38,6 +91,9 @@ public class LeanbackUtils {
      * @return constant e.g. {@link InputType#TYPE_DATETIME_VARIATION_DATE InputType.TYPE_DATETIME_VARIATION_DATE}
      */
     public static int getInputTypeVariation(EditorInfo info) {
+        if (info == null) {
+            return 0;
+        }
         return info.inputType & InputType.TYPE_MASK_VARIATION;
     }
 
@@ -242,7 +298,11 @@ public class LeanbackUtils {
     }
 
     public static void sendEnterKey(InputConnection connection) {
-        connection.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
+        // Some fields only react to a complete down+up pair; a lone DOWN
+        // is ignored by a number of InputConnection implementations.
+        long now = SystemClock.uptimeMillis();
+        connection.sendKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, 0));
+        connection.sendKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0));
     }
 
     public static String getEditorLabel(EditorInfo info) {

@@ -114,4 +114,6 @@
     <string name="size_normal">Normal</string>
     <string name="size_large">Large</string>
     <string name="size_xlarge">Extra large</string>
+    <string name="adaptive_keyboard">Adaptează tastatura la câmp</string>
+    <string name="adaptive_keyboard_desc">Comută automat la tastatura numerică, de telefon, dată sau e-mail potrivită câmpului activ</string>
 </resources>

@@ -115,4 +115,6 @@
     <string name="reset_floating_position">Сбросить положение клавиатуры</string>
     <string name="floating_position_reset">Положение клавиатуры сброшено</string>
     <string name="floating_keyboard_applies_hint">Применится при следующем открытии клавиатуры</string>
+    <string name="adaptive_keyboard">Адаптация клавиатуры</string>
+    <string name="adaptive_keyboard_desc">Автоматически подбирает цифровую, телефонную, дату или почтовую раскладку под активное поле</string>
 </resources>

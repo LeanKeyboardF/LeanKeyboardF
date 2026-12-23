@@ -123,7 +123,8 @@ public final class LegacyCompat {
                 R.drawable.ic_action_select_all_compat,
                 R.drawable.ic_action_copy_compat,
                 R.drawable.ic_action_cut_compat,
-                R.drawable.ic_action_paste_compat
+                R.drawable.ic_action_paste_compat,
+                R.drawable.ic_action_move_compat
         };
 
         try {

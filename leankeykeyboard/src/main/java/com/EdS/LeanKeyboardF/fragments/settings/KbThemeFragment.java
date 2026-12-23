@@ -1,10 +1,8 @@
 package com.EdS.LeanKeyboardF.fragments.settings;
 
 import android.content.Context;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 import androidx.leanback.widget.GuidanceStylist.Guidance;
 import com.EdS.LeanKeyboardF.utils.LeanKeyPreferences;
 import com.EdS.LeanKeyboardF.R;
@@ -23,21 +21,7 @@ public class KbThemeFragment extends BaseSettingsFragment {
     @NonNull
     @Override
     public Guidance onCreateGuidance(Bundle savedInstanceState) {
-        Context context = mContext != null ? mContext : getActivity();
-        if (context == null) {
-            return new Guidance("", "", "", null);
-        }
-
-        String title = context.getResources().getString(R.string.kb_theme);
-        String desc = context.getResources().getString(R.string.kb_theme_desc);
-        Drawable icon = ContextCompat.getDrawable(context, R.drawable.ic_launcher);
-
-        return new Guidance(
-                title,
-                desc,
-                "",
-                icon
-        );
+        return createGuidance(R.string.kb_theme, R.string.kb_theme_desc);
     }
 
     private void initRadioItems() {

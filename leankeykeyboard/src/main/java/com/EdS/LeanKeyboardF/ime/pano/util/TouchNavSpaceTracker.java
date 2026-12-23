@@ -319,7 +319,7 @@ public class TouchNavSpaceTracker {
                 currY = event.getY(lifted);
             }
             TouchNavSpaceTracker.PhysicalMotionEvent pe = new TouchNavSpaceTracker.PhysicalMotionEvent(event.getDeviceId(), tracker.getPhysicalX
-                    (currX), tracker.getPhysicalX(currY), event.getEventTime());
+                    (currX), tracker.getPhysicalY(currY), event.getEventTime());
             boolean var18 = false;
             boolean var12 = false;
             boolean var11;
@@ -343,7 +343,8 @@ public class TouchNavSpaceTracker {
                     var15 = tracker.getDownEvent();
                     if (var15 == null) {
                         Log.w("TouchNavSpaceTracker", "Up event without down event");
-                        return false | this.mPixelListener.onUp(pe, this.getPixelX(this.mPhysicalPosition.x),
+                        return this.mPixelListener != null && this.mPixelListener.onUp(pe,
+                                this.getPixelX(this.mPhysicalPosition.x),
                                 this.getPixelY(this.mPhysicalPosition.y));
                     }
 
@@ -376,7 +377,7 @@ public class TouchNavSpaceTracker {
 
                     sumY = this.getPixelX(this.mPhysicalPosition.x);
                     sumX = this.getPixelY(this.mPhysicalPosition.y);
-                    var11 = this.mPixelListener.onUp(pe, sumY, sumX);
+                    var11 = this.mPixelListener != null && this.mPixelListener.onUp(pe, sumY, sumX);
                     tracker.clear();
                     return pointerUp | var11;
                 case MotionEvent.ACTION_MOVE:

@@ -122,4 +122,6 @@
     <string name="reset_floating_position">キーボードの位置をリセット</string>
     <string name="floating_position_reset">キーボードの位置をリセットしました</string>
     <string name="floating_keyboard_applies_hint">次にキーボードを開いたときに適用されます</string>
+    <string name="adaptive_keyboard">キーボードを入力欄に合わせる</string>
+    <string name="adaptive_keyboard_desc">現在の入力欄に合わせて数字・電話・日付・メール用のキーボードに自動で切り替えます</string>
 </resources>

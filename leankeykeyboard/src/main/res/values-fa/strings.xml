@@ -115,4 +115,6 @@
     <string name="size_normal">Normal</string>
     <string name="size_large">Large</string>
     <string name="size_xlarge">Extra large</string>
+    <string name="adaptive_keyboard">تطبیق صفحه‌کلید با فیلد</string>
+    <string name="adaptive_keyboard_desc">به‌طور خودکار صفحه‌کلید عدد، تلفن، تاریخ یا ایمیل را مطابق فیلد فعال انتخاب می‌کند</string>
 </resources>

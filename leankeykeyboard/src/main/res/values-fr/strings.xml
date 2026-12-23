@@ -113,4 +113,6 @@
     <string name="size_normal">Normal</string>
     <string name="size_large">Grand</string>
     <string name="size_xlarge">Très grand</string>
+    <string name="adaptive_keyboard">Adapter le clavier au champ</string>
+    <string name="adaptive_keyboard_desc">Passe automatiquement au clavier nombre, téléphone, date ou e-mail adapté au champ actif</string>
 </resources>

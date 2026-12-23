@@ -254,9 +254,13 @@ public class ThemeManager {
     private void applyShiftDrawable(int resId) {
         LeanbackKeyboardView keyboardView = mRootView.findViewById(R.id.main_keyboard);
 
-        if (keyboardView != null && resId > 0) {
-            Drawable drawable = ContextCompat.getDrawable(mContext, resId);
-
+        if (keyboardView != null) {
+            // resId <= 0 (Default theme, or a theme without its own
+            // shift-lock icon - e.g. "light" has none) must CLEAR the
+            // previously set drawable, otherwise switching back from a
+            // themed icon leaves the stale one on screen. A null drawable
+            // makes the view fall back to the stock shift-lock icon.
+            Drawable drawable = resId > 0 ? ContextCompat.getDrawable(mContext, resId) : null;
             keyboardView.setCapsLockDrawable(drawable);
         }
     }

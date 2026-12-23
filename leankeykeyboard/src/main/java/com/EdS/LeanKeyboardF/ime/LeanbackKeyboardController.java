@@ -963,7 +963,7 @@ public class LeanbackKeyboardController implements LeanbackKeyboardContainer.Voi
         //int maskAction = info.imeOptions & EditorInfo.IME_MASK_ACTION;
         //mShowInput = maskAction != 0;
 
-        mShowInput = info.inputType != InputType.TYPE_NULL;
+        mShowInput = info != null && info.inputType != InputType.TYPE_NULL;
     }
 
     public boolean showInputView() {
@@ -1019,6 +1019,16 @@ public class LeanbackKeyboardController implements LeanbackKeyboardContainer.Voi
                     view.performClick();
                 }
 
+                fakeLongClickUp();
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                // The gesture was taken over (e.g. dragging the floating
+                // keyboard in move mode): do not click and do not let the
+                // long-press countdown open a popup after the touch ended.
+                if (mHandler != null) {
+                    mHandler.removeCallbacks(this);
+                }
+                mClickConsumed = true;
                 fakeLongClickUp();
                 break;
             default:

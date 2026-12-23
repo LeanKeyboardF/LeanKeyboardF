@@ -115,4 +115,6 @@
     <string name="size_normal">Normal</string>
     <string name="size_large">Large</string>
     <string name="size_xlarge">Extra large</string>
+    <string name="adaptive_keyboard">تكييف لوحة المفاتيح مع الحقل</string>
+    <string name="adaptive_keyboard_desc">يبدّل تلقائياً إلى لوحة أرقام أو هاتف أو تاريخ أو بريد إلكتروني تناسب الحقل النشط</string>
 </resources>

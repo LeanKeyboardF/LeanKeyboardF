@@ -46,7 +46,7 @@
     <string name="keyboardview_keycode_clipboard">Portapapeles</string>
     <string name="increase_kbd_size">Ampliar teclado</string>
     <string name="increase_kbd_size_desc">Aumentar tamaño del teclado</string>
-    <string name="kbd_activation_error2">Ocurrió un error. Intente activar %s con comandos abajo.\n\n%s\n\n%s</string>
+    <string name="kbd_activation_error2">Ocurrió un error. Intente activar %1$s con comandos abajo.\n\n%2$s\n\n%3$s</string>
     <string name="about_donate">Donar</string>
     <string name="about_web_site">Sitio Web</string>
     <string name="kbd_activation_error">No se pudo abrir los ajustes kdb del sistema.\nRedirigiendo al sitio con instrucciones manuales…</string>
@@ -61,4 +61,6 @@
     <string name="show_launcher_icon_desc">Mostrar icono en el lanzador</string>
     <string name="enable_cyclic_navigation">Navegación Cíclica</string>
     <string name="enable_cyclic_navigation_desc">Navegación Cíclica mediante el teclado</string>
+    <string name="adaptive_keyboard">Adaptar el teclado al campo</string>
+    <string name="adaptive_keyboard_desc">Cambia automáticamente a un teclado de números, teléfono, fecha o correo según el campo activo</string>
 </resources>

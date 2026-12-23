@@ -108,7 +108,9 @@ public class KeyboardManager {
     }
 
     public void setIndex(int idx) {
-        mKeyboardIndex = idx;
+        // A corrupted preference must not produce a negative index that
+        // next()/get() would then pass straight to List.get().
+        mKeyboardIndex = Math.max(0, idx);
     }
 
     /**

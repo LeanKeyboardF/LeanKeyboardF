@@ -73,4 +73,6 @@
     <string name="interface_settings_desc">Floating keyboard and theme settings</string>
     <string name="suggestions_settings">คำแนะนำ</string>
     <string name="suggestions_settings_desc">การตั้งค่าแป้นพิมพ์เรียนรู้และคำแนะนำ</string>
+    <string name="adaptive_keyboard">ปรับแป้นพิมพ์ตามช่อง</string>
+    <string name="adaptive_keyboard_desc">สลับเป็นแป้นพิมพ์ตัวเลข โทรศัพท์ วันที่ หรืออีเมลให้เหมาะกับช่องที่ใช้งานโดยอัตโนมัติ</string>
 </resources>

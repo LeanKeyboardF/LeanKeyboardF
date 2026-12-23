@@ -127,4 +127,6 @@
     <string name="reset_floating_position">Reset keyboard position</string>
     <string name="floating_position_reset">Keyboard position reset</string>
     <string name="floating_keyboard_applies_hint">Applied the next time the keyboard opens</string>
+    <string name="adaptive_keyboard">Adapt keyboard to field</string>
+    <string name="adaptive_keyboard_desc">Switches to a number, phone, date or email layout that matches the active text field</string>
 </resources>

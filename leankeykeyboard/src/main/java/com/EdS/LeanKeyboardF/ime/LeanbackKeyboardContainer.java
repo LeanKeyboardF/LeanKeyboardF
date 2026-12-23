@@ -111,6 +111,11 @@ public class LeanbackKeyboardContainer {
     private LeanbackKeyboardView mMainKeyboardView;
     private int mMiniKbKeyIndex;
     private Keyboard mNumKeyboard;
+    // Field-specific keyboard (number/datetime/email) shown by the adaptive
+    // keyboard setting, and which kind of field is active right now.
+    private Keyboard mAdaptiveKeyboard;
+    private int mAdaptiveKeyboardResId;
+    private int mFieldMode = LeanbackUtils.FIELD_MODE_TEXT;
     private float mOverestimate;
     private PointF mPhysicalSelectPos = new PointF(2.0F, 0.5F);
     private PointF mPhysicalTouchPos = new PointF(2.0F, 0.5F);
@@ -325,6 +330,14 @@ public class LeanbackKeyboardContainer {
             focus.rect.top = key.y + rect.top;
             focus.rect.right = focus.rect.left + key.width;
             focus.rect.bottom = focus.rect.top + key.height;
+        } else {
+            // A null key means the index was stale (e.g. focus restored
+            // across a keyboard switch). Mark the focus invalid instead of
+            // leaving the previous key's index/rect/label attached to the
+            // new type - downstream code would act on a phantom key.
+            focus.index = -1;
+            focus.code = 0;
+            focus.label = null;
         }
     }
 
@@ -413,10 +426,18 @@ public class LeanbackKeyboardContainer {
      * @param info current ime attributes
      */
     private void setImeOptions(Resources res, EditorInfo info) {
-        // do not erase last keyboard
-        if (mInitialMainKeyboard == null) {
-            mInitialMainKeyboard = mAbcKeyboard;
+        // A field's plain text keyboard is always the loaded abc keyboard;
+        // this must be reset for every field, otherwise a layout picked for
+        // the previous field could stay attached to a text field.
+        if (mAbcKeyboard == null) {
+            mAbcKeyboard = new Keyboard(mContext, R.xml.qwerty_en_us);
         }
+        mInitialMainKeyboard = mAbcKeyboard;
+
+        boolean adaptive = LeanKeyPreferences.instance(mContext).isAdaptiveKeyboardEnabled();
+        mFieldMode = adaptive
+                ? LeanbackUtils.getFieldMode(info)
+                : LeanbackUtils.FIELD_MODE_TEXT;
 
         mSuggestionsEnabled = true;
         mAutoEnterSpaceEnabled = false;
@@ -424,80 +445,57 @@ public class LeanbackKeyboardContainer {
         mEscapeNorthEnabled = false;
         mVoiceKeyDismissesEnabled = false;
 
-        switch (LeanbackUtils.getInputTypeClass(info)) {
-            case InputType.TYPE_CLASS_TEXT:
-                switch (LeanbackUtils.getInputTypeVariation(info)) {
-                    case InputType.TYPE_DATETIME_VARIATION_DATE:
-                    case InputType.TYPE_DATETIME_VARIATION_TIME:
-                    case InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT:
-                    case InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS:
-                        mSuggestionsEnabled = true;
-                        mAutoEnterSpaceEnabled = false;
-                        mVoiceEnabled = true;
-                        mInitialMainKeyboard = mAbcKeyboard;
-                        break;
-                    case InputType.TYPE_TEXT_VARIATION_PERSON_NAME:
-                    case InputType.TYPE_TEXT_VARIATION_PASSWORD:
-                    case InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD:
-                    case InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD:
+        if (info != null) {
+            switch (LeanbackUtils.getInputTypeClass(info)) {
+                case InputType.TYPE_CLASS_TEXT:
+                    int variation = LeanbackUtils.getInputTypeVariation(info);
+                    if (variation == InputType.TYPE_TEXT_VARIATION_PERSON_NAME
+                            || variation == InputType.TYPE_TEXT_VARIATION_PASSWORD
+                            || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                            || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD) {
                         mSuggestionsEnabled = true; // use suggestion widget as input indicator
                         mVoiceEnabled = false;
-                        mInitialMainKeyboard = mAbcKeyboard;
-                }
-                break;
-            case InputType.TYPE_CLASS_NUMBER:
-            case InputType.TYPE_CLASS_PHONE:
-            case InputType.TYPE_CLASS_DATETIME:
-                mSuggestionsEnabled = true;
-                mVoiceEnabled = false;
-                mInitialMainKeyboard = mAbcKeyboard;
-        }
+                    }
+                    break;
+                case InputType.TYPE_CLASS_NUMBER:
+                case InputType.TYPE_CLASS_PHONE:
+                case InputType.TYPE_CLASS_DATETIME:
+                    mSuggestionsEnabled = true;
+                    mVoiceEnabled = false;
+                    break;
+                default:
+                    break;
+            }
 
-        if (mSuggestionsEnabled) {
-            if ((info.inputType & InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0) {
+            if (mSuggestionsEnabled && (info.inputType & InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0) {
                 mSuggestionsEnabled = false;
+            }
+
+            if (info.privateImeOptions != null) {
+                if (info.privateImeOptions.contains(IME_PRIVATE_OPTIONS_ESCAPE_NORTH)) {
+                    mEscapeNorthEnabled = true;
+                }
+
+                if (info.privateImeOptions.contains(IME_PRIVATE_OPTIONS_VOICE_DISMISS)) {
+                    mVoiceKeyDismissesEnabled = true;
+                }
             }
         }
 
-        // NOTE: bug fix: any field: first char in upper case
-        //if (!mAutoEnterSpaceEnabled) {
-        //    if ((info.inputType & InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0) {
-        //        mCapSentences = true;
-        //    }
-        //}
-
-        if (mAutoEnterSpaceEnabled && !mSuggestionsEnabled) {
-            mAutoEnterSpaceEnabled = false;
+        if (adaptive) {
+            Keyboard adaptiveKeyboard = getAdaptiveKeyboard(mFieldMode);
+            if (adaptiveKeyboard != null) {
+                mInitialMainKeyboard = adaptiveKeyboard;
+            }
         }
-
-        // NOTE: bug fix: any field: first char in upper case
-        //if ((info.inputType & InputType.TYPE_TEXT_FLAG_CAP_WORDS) != 0 ||
-        //    LeanbackUtils.getInputTypeVariation(info) == InputType.TYPE_TEXT_VARIATION_PERSON_NAME) {
-        //    mCapWords = true;
-        //}
-
-        // NOTE: bug fix: password field: all chars in upper case
-        //if ((info.inputType & InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS) != 0) {
-        //    mCapCharacters = true;
-        //}
 
         if (mForceDisableSuggestions) {
             mSuggestionsEnabled = false;
         }
 
-        if (info.privateImeOptions != null) {
-            if (info.privateImeOptions.contains(IME_PRIVATE_OPTIONS_ESCAPE_NORTH)) {
-                mEscapeNorthEnabled = true;
-            }
-
-            if (info.privateImeOptions.contains(IME_PRIVATE_OPTIONS_VOICE_DISMISS)) {
-                mVoiceKeyDismissesEnabled = true;
-            }
-        }
-
-        mEnterKeyText = info.actionLabel;
+        mEnterKeyText = info != null ? info.actionLabel : null;
         if (TextUtils.isEmpty(mEnterKeyText)) {
-            switch (LeanbackUtils.getImeAction(info)) {
+            switch (info != null ? LeanbackUtils.getImeAction(info) : EditorInfo.IME_ACTION_NONE) {
                 case EditorInfo.IME_ACTION_GO:
                     mEnterKeyTextResId = R.string.label_go_key;
                     return;
@@ -515,6 +513,33 @@ public class LeanbackKeyboardContainer {
             }
         }
 
+    }
+
+    // Number/datetime/email keyboard for the active field. Returns null for
+    // ordinary text fields (their layout is the loaded abc keyboard).
+    private Keyboard getAdaptiveKeyboard(int fieldMode) {
+        switch (fieldMode) {
+            case LeanbackUtils.FIELD_MODE_NUMBER:
+            case LeanbackUtils.FIELD_MODE_PHONE:
+                if (mNumKeyboard == null) {
+                    mNumKeyboard = new Keyboard(mContext, R.xml.number);
+                }
+                return mNumKeyboard;
+            case LeanbackUtils.FIELD_MODE_DATETIME:
+                return getCachedAdaptiveKeyboard(R.xml.datetime);
+            case LeanbackUtils.FIELD_MODE_EMAIL:
+                return getCachedAdaptiveKeyboard(R.xml.email);
+            default:
+                return null;
+        }
+    }
+
+    private Keyboard getCachedAdaptiveKeyboard(int resId) {
+        if (mAdaptiveKeyboard == null || mAdaptiveKeyboardResId != resId) {
+            mAdaptiveKeyboard = new Keyboard(mContext, resId);
+            mAdaptiveKeyboardResId = resId;
+        }
+        return mAdaptiveKeyboard;
     }
 
     /**
@@ -731,7 +756,7 @@ public class LeanbackKeyboardContainer {
         }
 
         int count = mSuggestions.getChildCount();
-        if (newY < (float) keyboardTop && count > 0 && mSuggestionsEnabled) {
+        if (newY < (float) keyboardTop && count > 0 && (mSuggestionsEnabled || mShowingClipboardBuffer)) {
             for (actionLeft = 0; actionLeft < count; ++actionLeft) {
                 View view = mSuggestions.getChildAt(actionLeft);
                 offsetRect(mRect, view);
@@ -925,6 +950,10 @@ public class LeanbackKeyboardContainer {
         switch (startFocus.type) {
             case KeyFocus.TYPE_MAIN:
                 Key key = getKey(startFocus.type, startFocus.index);
+                // getKey() returns null for a stale/out-of-range index (e.g.
+                // focus restored across a keyboard switch) - treat it as a
+                // key with no edge flags instead of crashing on edgeFlags.
+                int edgeFlags = key != null ? key.edgeFlags : 0;
                 float centerDelta = (float) startFocus.rect.height() / 2.0F;
                 float centerX = (float) startFocus.rect.centerX();
                 float centerY = (float) startFocus.rect.centerY();
@@ -933,11 +962,11 @@ public class LeanbackKeyboardContainer {
                 }
 
                 if ((direction & DIRECTION_LEFT) != 0) {
-                    if ((key.edgeFlags & Keyboard.EDGE_LEFT) == 0) {
+                    if ((edgeFlags & Keyboard.EDGE_LEFT) == 0) {
                         centerX = (float) startFocus.rect.left - centerDelta;
                     }
                 } else if ((direction & DIRECTION_RIGHT) != 0) {
-                    if ((key.edgeFlags & Keyboard.EDGE_RIGHT) != 0) {
+                    if ((edgeFlags & Keyboard.EDGE_RIGHT) != 0) {
                         offsetRect(mRect, mClipboardContainer);
                         centerX = (float) mRect.centerX();
                     } else {
@@ -991,7 +1020,7 @@ public class LeanbackKeyboardContainer {
                         return true;
                     }
 
-                    if (mSuggestions.getChildCount() > 0 && mSuggestionsEnabled) {
+                    if (mSuggestions.getChildCount() > 0 && (mSuggestionsEnabled || mShowingClipboardBuffer)) {
                         offsetRect(mRect, mSuggestions);
                         return getBestFocus((float) startFocus.rect.centerX(), (float) mRect.centerY(), nextFocus);
                     }
@@ -1170,11 +1199,20 @@ public class LeanbackKeyboardContainer {
 
     public void onModeChangeClick() {
         dismissMiniKeyboard();
-        if (mMainKeyboardView.getKeyboard().equals(mSymKeyboard)) {
-            mMainKeyboardView.setKeyboard(mInitialMainKeyboard);
+        if (mSymKeyboard == null) {
+            return;
+        }
+        // Compare in this direction: the view may hold a KeyboardWrapper
+        // (scaled keyboard), and only the wrapper knows how to compare
+        // itself with the plain mSymKeyboard.
+        Keyboard shown = mMainKeyboardView.getKeyboard();
+        if (shown != null && shown.equals(mSymKeyboard)) {
+            mMainKeyboardView.setKeyboard(mInitialMainKeyboard != null ? mInitialMainKeyboard : mAbcKeyboard);
         } else {
             mMainKeyboardView.setKeyboard(mSymKeyboard);
         }
+        // The old focus belonged to the previous layout's keys.
+        resetFocusCursor();
     }
 
     public void onPeriodEntry() {
@@ -1210,6 +1248,7 @@ public class LeanbackKeyboardContainer {
     }
 
     public void onSpaceEntry() {
+        clearClipboardBufferIfShowing();
         if (mMainKeyboardView.isShifted()) {
             if (!isCapsLockOn() && !mCapCharacters && !mCapWords) {
                 setShiftState(LeanbackKeyboardView.SHIFT_OFF);
@@ -1226,20 +1265,19 @@ public class LeanbackKeyboardContainer {
 
     @SuppressLint("NewApi")
     public void onStartInputView() {
+        // A new field must not inherit the previous field's clipboard list.
+        clearClipboardBufferIfShowing();
+        mClipboardBufferFullText.clear();
         clearSuggestions();
-        LayoutParams params = (LayoutParams) mKeyboardsContainer.getLayoutParams();
-        if (mSuggestionsEnabled) {
-            params.removeRule(RelativeLayout.ALIGN_PARENT_TOP);
-            mSuggestionsContainer.setVisibility(View.VISIBLE);
-            mSuggestionsBg.setVisibility(View.VISIBLE);
-        } else {
-            params.addRule(RelativeLayout.ALIGN_PARENT_TOP);
-            mSuggestionsContainer.setVisibility(View.GONE);
-            mSuggestionsBg.setVisibility(View.GONE);
+        setSuggestionsRowVisible(mSuggestionsEnabled);
+        if (mInitialMainKeyboard == null) {
+            mInitialMainKeyboard = mAbcKeyboard;
         }
-
-        mKeyboardsContainer.setLayoutParams(params);
         mMainKeyboardView.setKeyboard(mInitialMainKeyboard);
+        // Focus was computed in onStartInput() while the previous field's
+        // layout could still be attached to the view - place it again on
+        // the layout that is actually shown now (e.g. number/email).
+        resetFocusCursor();
         mVoiceButtonView.setMicEnabled(mVoiceEnabled);
         resetVoice();
         dismissMiniKeyboard();
@@ -1261,6 +1299,7 @@ public class LeanbackKeyboardContainer {
     }
 
     public void onTextEntry() {
+        clearClipboardBufferIfShowing();
         if (mMainKeyboardView.isShifted()) {
             if (!isCapsLockOn() && !mCapCharacters) {
                 setShiftState(LeanbackKeyboardView.SHIFT_OFF);
@@ -1273,6 +1312,23 @@ public class LeanbackKeyboardContainer {
             moveFocusToIndex(mMiniKbKeyIndex, KeyFocus.TYPE_MAIN);
         }
 
+    }
+
+    // Shows/hides the suggestions row. Kept separate because the clipboard
+    // buffer list uses the same row even while suggestions are switched off.
+    private void setSuggestionsRowVisible(boolean visible) {
+        LayoutParams params = (LayoutParams) mKeyboardsContainer.getLayoutParams();
+        if (visible) {
+            params.removeRule(RelativeLayout.ALIGN_PARENT_TOP);
+            mSuggestionsContainer.setVisibility(View.VISIBLE);
+            mSuggestionsBg.setVisibility(View.VISIBLE);
+        } else {
+            params.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+            mSuggestionsContainer.setVisibility(View.GONE);
+            mSuggestionsBg.setVisibility(View.GONE);
+        }
+
+        mKeyboardsContainer.setLayoutParams(params);
     }
 
     public void onVoiceClick() {
@@ -1428,41 +1484,69 @@ public class LeanbackKeyboardContainer {
     }
 
     public void switchToNextKeyboard() {
+        // Only one keyboard/language enabled: there is nothing to switch to,
+        // so offer the layout picker instead. Checked by count, not by
+        // comparing the shown keyboard with the next abc keyboard - that
+        // comparison failed while a symbol or adaptive layout was shown.
+        if (!mKeyboardManager.hasMultipleKeyboards()) {
+            Helpers.startActivity(mContext, KbLayoutActivity.class);
+            mContext.hideIme();
+            return;
+        }
+
         KeyboardData nextKeyboard = mKeyboardManager.next();
         if (nextKeyboard == null) {
             return;
         }
 
-        Keyboard currentKeyboard = mMainKeyboardView.getKeyboard();
+        mAbcKeyboard = nextKeyboard.abcKeyboard;
+        mSymKeyboard = nextKeyboard.symKeyboard;
+        mNumKeyboard = nextKeyboard.numKeyboard;
 
-        if (currentKeyboard != null &&
-                currentKeyboard.equals(nextKeyboard.abcKeyboard)) { // one keyboard in the list
-            // Prompt user to select layout.
-            Helpers.startActivity(mContext, KbLayoutActivity.class);
-            mContext.hideIme();
-        } else {
-            mInitialMainKeyboard = nextKeyboard.abcKeyboard;
-            mAbcKeyboard = nextKeyboard.abcKeyboard;
-            mMainKeyboardView.setKeyboard(nextKeyboard.abcKeyboard);
-
-            mSymKeyboard = nextKeyboard.symKeyboard;
-            mNumKeyboard = nextKeyboard.numKeyboard;
+        // In an adaptive field (numbers, phone, date, email) keep showing
+        // the field-specific layout; the language switch still changes the
+        // abc keyboard used next time a text field is opened.
+        Keyboard shownKeyboard = mAbcKeyboard;
+        if (mFieldMode != LeanbackUtils.FIELD_MODE_TEXT) {
+            Keyboard adaptiveKeyboard = getAdaptiveKeyboard(mFieldMode);
+            if (adaptiveKeyboard != null) {
+                shownKeyboard = adaptiveKeyboard;
+            }
         }
+
+        mInitialMainKeyboard = shownKeyboard;
+        mMainKeyboardView.setKeyboard(shownKeyboard);
+        resetFocusCursor();
     }
 
     public void updateAddonKeyboard() {
         mKeyboardManager.load(); // force reload to fix such errors as invisible kbd
         KeyboardData keyboard = mKeyboardManager.get();
         if (keyboard == null) {
-            return;
+            // No enabled layout could be loaded - use the built-in English
+            // layouts instead of leaving the view with no keyboard.
+            mAbcKeyboard = new Keyboard(mContext, R.xml.qwerty_en_us);
+            mSymKeyboard = new Keyboard(mContext, R.xml.sym_en_us);
+            mNumKeyboard = new Keyboard(mContext, R.xml.number);
+        } else {
+            mAbcKeyboard = keyboard.abcKeyboard;
+            mSymKeyboard = keyboard.symKeyboard;
+            mNumKeyboard = keyboard.numKeyboard;
         }
 
-        mInitialMainKeyboard = keyboard.abcKeyboard;
-        mAbcKeyboard = keyboard.abcKeyboard;
-        mMainKeyboardView.setKeyboard(keyboard.abcKeyboard);
-
-        mSymKeyboard = keyboard.symKeyboard;
-        mNumKeyboard = keyboard.numKeyboard;
+        // This method also runs when the IME view is hidden and shown again
+        // (reInitKeyboard) and on a layout-list change. Keep the current
+        // field's adaptive layout in that case instead of falling back to
+        // the letter layout; the next field re-selects it in setImeOptions().
+        Keyboard shownKeyboard = mAbcKeyboard;
+        if (mFieldMode != LeanbackUtils.FIELD_MODE_TEXT) {
+            Keyboard adaptiveKeyboard = getAdaptiveKeyboard(mFieldMode);
+            if (adaptiveKeyboard != null) {
+                shownKeyboard = adaptiveKeyboard;
+            }
+        }
+        mInitialMainKeyboard = shownKeyboard;
+        mMainKeyboardView.setKeyboard(shownKeyboard);
 
         mThemeManager.updateKeyboardTheme();
     }
@@ -1492,6 +1576,9 @@ public class LeanbackKeyboardContainer {
             if (mMainKeyboardView != null) {
                 mMainKeyboardView.setClipboardBufferActive(false);
             }
+
+            // Undo the temporary show from showClipboardBuffer().
+            setSuggestionsRowVisible(mSuggestionsEnabled);
         }
     }
 
@@ -1587,6 +1674,9 @@ public class LeanbackKeyboardContainer {
         }
 
         mShowingClipboardBuffer = true;
+        // The buffer list shares the suggestions row - show it even when
+        // word suggestions are switched off in Settings.
+        setSuggestionsRowVisible(true);
         populateSuggestionsViews(displayItems);
 
         if (mMainKeyboardView != null) {
@@ -1598,6 +1688,7 @@ public class LeanbackKeyboardContainer {
         mShowingClipboardBuffer = false;
         mClipboardBufferFullText.clear();
         populateSuggestionsViews(new ArrayList<>());
+        setSuggestionsRowVisible(mSuggestionsEnabled);
 
         if (mMainKeyboardView != null) {
             mMainKeyboardView.setClipboardBufferActive(false);

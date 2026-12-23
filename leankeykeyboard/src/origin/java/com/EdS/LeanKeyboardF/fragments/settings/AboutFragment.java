@@ -1,7 +1,6 @@
 package com.EdS.LeanKeyboardF.fragments.settings;
 
 import android.content.Intent;
-import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
 import androidx.annotation.NonNull;
@@ -24,15 +23,16 @@ public class AboutFragment extends GuidedStepSupportFragment {
     @NonNull
     @Override
     public Guidance onCreateGuidance(Bundle savedInstanceState) {
-        String title = getActivity().getResources().getString(R.string.about);
-        String desc = getActivity().getResources().getString(R.string.about_desc);
-        Drawable icon = ContextCompat.getDrawable(getActivity(), R.drawable.ic_launcher);
+        android.content.Context context = getContext();
+        if (context == null) {
+            return new Guidance("", "", "", null);
+        }
 
         return new Guidance(
-                title,
-                desc,
+                context.getString(R.string.about),
+                context.getString(R.string.about_desc),
                 "",
-                icon
+                ContextCompat.getDrawable(context, R.drawable.ic_launcher)
         );
     }
 
@@ -67,14 +67,21 @@ public class AboutFragment extends GuidedStepSupportFragment {
         // Many Android TV boxes have no browser at all - startActivity()
         // would throw ActivityNotFoundException. Show the address instead
         // so it can still be typed in on another device.
-        if (!Helpers.startIntent(getActivity(), intent)) {
-            MessageHelpers.showLongMessage(getActivity(), link);
+        android.content.Context context = getContext();
+        if (context == null) {
+            return;
+        }
+
+        if (!Helpers.startIntent(context, intent)) {
+            MessageHelpers.showLongMessage(context, link);
         }
     }
 
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        UpdateChecker.onReturnedFromPermissionSettings(getActivity());
+        if (getActivity() != null) {
+            UpdateChecker.onReturnedFromPermissionSettings(getActivity());
+        }
     }
 }

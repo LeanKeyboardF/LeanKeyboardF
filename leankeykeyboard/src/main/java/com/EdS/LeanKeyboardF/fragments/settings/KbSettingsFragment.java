@@ -2,10 +2,8 @@ package com.EdS.LeanKeyboardF.fragments.settings;
 
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 import androidx.leanback.app.GuidedStepSupportFragment;
 import androidx.leanback.widget.GuidanceStylist.Guidance;
 import com.EdS.LeanKeyboardF.activity.settings.KbActivationActivity;
@@ -42,16 +40,7 @@ public class KbSettingsFragment extends BaseSettingsFragment {
     @NonNull
     @Override
     public Guidance onCreateGuidance(Bundle savedInstanceState) {
-        String title = getActivity().getResources().getString(R.string.ime_name);
-        String desc = getActivity().getResources().getString(R.string.kb_settings_desc);
-        Drawable icon = ContextCompat.getDrawable(getActivity(), R.drawable.ic_launcher);
-
-        return new Guidance(
-                title,
-                desc,
-                "",
-                icon
-        );
+        return createGuidance(R.string.ime_name, R.string.kb_settings_desc);
     }
 
     private void startGuidedFragment(GuidedStepSupportFragment fragment) {

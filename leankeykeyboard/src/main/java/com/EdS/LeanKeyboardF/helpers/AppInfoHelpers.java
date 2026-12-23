@@ -151,6 +151,13 @@ public class AppInfoHelpers {
 
         ApplicationInfo applicationInfo = context.getApplicationInfo();
         int stringId = applicationInfo.labelRes;
-        return stringId == 0 ? applicationInfo.nonLocalizedLabel.toString() : context.getString(stringId);
+        if (stringId != 0) {
+            return context.getString(stringId);
+        }
+
+        // labelRes == 0 means the label comes from nonLocalizedLabel,
+        // which itself can be null on some packages.
+        CharSequence label = applicationInfo.nonLocalizedLabel;
+        return label != null ? label.toString() : null;
     }
 }

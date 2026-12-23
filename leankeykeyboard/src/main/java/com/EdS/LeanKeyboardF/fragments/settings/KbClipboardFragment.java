@@ -1,10 +1,8 @@
 package com.EdS.LeanKeyboardF.fragments.settings;
 
 import android.content.Context;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 import androidx.leanback.widget.GuidanceStylist.Guidance;
 import com.EdS.LeanKeyboardF.helpers.MessageHelpers;
 import com.EdS.LeanKeyboardF.utils.LeanKeyPreferences;
@@ -48,15 +46,6 @@ public class KbClipboardFragment extends BaseSettingsFragment {
     @NonNull
     @Override
     public Guidance onCreateGuidance(Bundle savedInstanceState) {
-        String title = getActivity().getResources().getString(R.string.clipboard_buffer);
-        String desc = getActivity().getResources().getString(R.string.clipboard_buffer_desc);
-        Drawable icon = ContextCompat.getDrawable(getActivity(), R.drawable.ic_launcher);
-
-        return new Guidance(
-                title,
-                desc,
-                "",
-                icon
-        );
+        return createGuidance(R.string.clipboard_buffer, R.string.clipboard_buffer_desc);
     }
 }

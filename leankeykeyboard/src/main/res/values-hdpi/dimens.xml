@@ -10,6 +10,8 @@
     Old space width: 230.0dip
     -->
     <dimen name="space_key_width">245.0dip</dimen>
+    <!-- Wider keys of the number/datetime adaptive keyboards -->
+    <dimen name="number_key_width">80.0dip</dimen>
     <dimen name="keyboard_horizontal_gap">16.0dip</dimen>
     <dimen name="keyboard_vertical_gap">11.0dip</dimen>
     <dimen name="selector_size">32.0dip</dimen>

@@ -106,9 +106,9 @@ public class Helpers {
             return null;
         }
 
-        Scanner s = new Scanner(inputStream).useDelimiter("\\A");
-        String result = s.hasNext() ? s.next() : "";
-        return result;
+        try (Scanner s = new Scanner(inputStream).useDelimiter("\\A")) {
+            return s.hasNext() ? s.next() : "";
+        }
     }
 
     public static InputStream toStream(String content) {
@@ -175,8 +175,14 @@ public class Helpers {
         }
 
         try {
+            // Without NEW_TASK this throws AndroidRuntimeException (not
+            // ActivityNotFoundException) when the context is not an
+            // Activity - e.g. an application context.
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            // ActivityNotFoundException is a RuntimeException, so a single
+            // catch covers both "no handler" and "bad context" failures.
             context.startActivity(intent);
-        } catch (ActivityNotFoundException ex) {
+        } catch (RuntimeException ex) {
             return false;
         }
 

@@ -1,10 +1,8 @@
 package com.EdS.LeanKeyboardF.fragments.settings;
 
 import android.content.Context;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 import androidx.leanback.app.GuidedStepSupportFragment;
 import androidx.leanback.widget.GuidanceStylist.Guidance;
 import com.EdS.LeanKeyboardF.activity.settings.KbSettingsActivity2;
@@ -35,16 +33,7 @@ public class MiscFragment extends BaseSettingsFragment {
     @NonNull
     @Override
     public Guidance onCreateGuidance(Bundle savedInstanceState) {
-        String title = getActivity().getResources().getString(R.string.misc);
-        String desc = getActivity().getResources().getString(R.string.misc_desc);
-        Drawable icon = ContextCompat.getDrawable(getActivity(), R.drawable.ic_launcher);
-
-        return new Guidance(
-                title,
-                desc,
-                "",
-                icon
-        );
+        return createGuidance(R.string.misc, R.string.misc_desc);
     }
 
     private void startGuidedFragment(GuidedStepSupportFragment fragment) {

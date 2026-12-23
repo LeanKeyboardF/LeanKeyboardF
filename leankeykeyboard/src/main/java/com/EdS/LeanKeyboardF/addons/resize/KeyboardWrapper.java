@@ -47,14 +47,34 @@ public class KeyboardWrapper extends Keyboard {
         return mKeyboard.getModifierKeys();
     }
 
+    // Measured from the real (already scaled) key rectangles, not from the
+    // original size multiplied by the factor: per-key rounding could make
+    // the last key stick out of the measured width/height by a few pixels,
+    // which clipped the rightmost/bottom keys.
     @Override
     public int getHeight() {
-        return (int)(mKeyboard.getHeight() * mHeightFactor);
+        int maxBottom = maxKeyEdge(true);
+        return maxBottom > 0 ? maxBottom : (int) Math.ceil(mKeyboard.getHeight() * mHeightFactor);
     }
 
     @Override
     public int getMinWidth() {
-        return (int)(mKeyboard.getMinWidth() * mWidthFactor);
+        int maxRight = maxKeyEdge(false);
+        return maxRight > 0 ? maxRight : (int) Math.ceil(mKeyboard.getMinWidth() * mWidthFactor);
+    }
+
+    private int maxKeyEdge(boolean vertical) {
+        int max = 0;
+        for (Key key : mKeyboard.getKeys()) {
+            if (key == null) {
+                continue;
+            }
+            int edge = vertical ? key.y + key.height : key.x + key.width;
+            if (edge > max) {
+                max = edge;
+            }
+        }
+        return max;
     }
 
     @Override

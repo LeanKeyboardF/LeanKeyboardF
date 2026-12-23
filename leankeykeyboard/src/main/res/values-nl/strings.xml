@@ -115,4 +115,6 @@
     <string name="size_normal">Normal</string>
     <string name="size_large">Large</string>
     <string name="size_xlarge">Extra large</string>
+    <string name="adaptive_keyboard">Toetsenbord aanpassen aan veld</string>
+    <string name="adaptive_keyboard_desc">Schakelt automatisch over op een cijfer-, telefoon-, datum- of e-mailtoetsenbord voor het actieve veld</string>
 </resources>

@@ -1,19 +1,51 @@
 package com.EdS.LeanKeyboardF.fragments.settings;
 
+import android.content.Context;
 import android.os.Bundle;
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.leanback.app.GuidedStepSupportFragment;
 import androidx.leanback.widget.GuidedAction;
+import androidx.leanback.widget.GuidanceStylist.Guidance;
+import com.EdS.LeanKeyboardF.R;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 public class BaseSettingsFragment extends GuidedStepSupportFragment {
+    private Context mContext;
     private Map<Long, CheckedAction> mCheckedActions = new LinkedHashMap<>();
     private Map<Long, NextAction> mNextActions = new LinkedHashMap<>();
     private Map<Long, InfoAction> mInfoActions = new LinkedHashMap<>();
     private long mId;
+
+    @Override
+    public void onAttach(Context context) {
+        super.onAttach(context);
+        mContext = context;
+    }
+
+    @Override
+    public void onDetach() {
+        mContext = null;
+        super.onDetach();
+    }
+
+    // Builds the standard title/description/icon guidance. Uses the
+    // attach-time context so onCreateGuidance() cannot crash after the
+    // fragment has been detached (getActivity() returns null then).
+    protected Guidance createGuidance(int titleResId, int descResId) {
+        Context context = mContext != null ? mContext : getContext();
+        if (context == null) {
+            return new Guidance("", "", "", null);
+        }
+        return new Guidance(
+                context.getString(titleResId),
+                context.getString(descResId),
+                "",
+                ContextCompat.getDrawable(context, R.drawable.ic_launcher));
+    }
 
     protected interface OnChecked {
         void onChecked(boolean checked);

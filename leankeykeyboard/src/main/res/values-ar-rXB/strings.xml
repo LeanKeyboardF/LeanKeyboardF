@@ -75,4 +75,6 @@
     <string name="interface_settings_desc">Floating keyboard and theme settings</string>
     <string name="suggestions_settings">Suggestions</string>
     <string name="suggestions_settings_desc">Learn Keyboard and suggestion settings</string>
+    <string name="adaptive_keyboard">تكييف لوحة المفاتيح مع الحقل</string>
+    <string name="adaptive_keyboard_desc">يبدّل تلقائياً إلى لوحة أرقام أو هاتف أو تاريخ أو بريد إلكتروني تناسب الحقل النشط</string>
 </resources>

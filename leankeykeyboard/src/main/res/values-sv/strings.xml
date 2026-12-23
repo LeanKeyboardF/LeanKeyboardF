@@ -113,4 +113,6 @@
     <string name="size_normal">Normal</string>
     <string name="size_large">Large</string>
     <string name="size_xlarge">Extra large</string>
+    <string name="adaptive_keyboard">Anpassa tangentbordet efter fält</string>
+    <string name="adaptive_keyboard_desc">Växlar automatiskt till siffer-, telefon-, datum- eller e-posttangentbord som passar det aktiva fältet</string>
 </resources>

@@ -2,11 +2,9 @@ package com.EdS.LeanKeyboardF.fragments.settings;
 
 import android.app.AlertDialog;
 import android.content.Context;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 import androidx.leanback.app.GuidedStepSupportFragment;
 import androidx.leanback.widget.GuidanceStylist.Guidance;
 import com.EdS.LeanKeyboardF.utils.LeanKeyPreferences;
@@ -23,6 +21,9 @@ public class KbInterfaceFragment extends BaseSettingsFragment {
 
         addCheckedAction(R.string.floating_keyboard, R.string.floating_keyboard_desc,
                 mPrefs::isFloatingKeyboard, this::onFloatingKeyboardToggled);
+
+        addCheckedAction(R.string.adaptive_keyboard, R.string.adaptive_keyboard_desc,
+                mPrefs::isAdaptiveKeyboardEnabled, mPrefs::setAdaptiveKeyboardEnabled);
 
         addNextAction(R.string.change_theme, () -> startGuidedFragment(new KbThemeFragment()));
 
@@ -95,16 +96,7 @@ public class KbInterfaceFragment extends BaseSettingsFragment {
     @NonNull
     @Override
     public Guidance onCreateGuidance(Bundle savedInstanceState) {
-        String title = getActivity().getResources().getString(R.string.interface_settings);
-        String desc = getActivity().getResources().getString(R.string.interface_settings_desc);
-        Drawable icon = ContextCompat.getDrawable(getActivity(), R.drawable.ic_launcher);
-
-        return new Guidance(
-                title,
-                desc,
-                "",
-                icon
-        );
+        return createGuidance(R.string.interface_settings, R.string.interface_settings_desc);
     }
 
     private void startGuidedFragment(GuidedStepSupportFragment fragment) {

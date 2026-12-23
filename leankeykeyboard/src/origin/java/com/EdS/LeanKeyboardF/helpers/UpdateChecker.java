@@ -222,8 +222,12 @@ public final class UpdateChecker {
      *  the whole APK is already on disk - the installer never sees a
      *  partial file. */
     private static void installApk(Context appContext, File apkFile) {
+        // The provider authority in the manifest is "${applicationId}
+        // .fileprovider" - use the same source of truth instead of the
+        // package name, which can differ if an applicationId suffix is
+        // ever added.
         Uri apkUri = FileProvider.getUriForFile(
-                appContext, appContext.getPackageName() + ".fileprovider", apkFile);
+                appContext, BuildConfig.APPLICATION_ID + ".fileprovider", apkFile);
 
         Intent intent = new Intent(Intent.ACTION_VIEW);
         intent.setDataAndType(apkUri, "application/vnd.android.package-archive");

@@ -21,6 +21,7 @@ public final class LeanKeyPreferences {
     private static final String SUGGESTIONS_ENABLED = "suggestionsEnabled";
     private static final String CYCLIC_NAVIGATION_ENABLED = "cyclicNavigationEnabled";
     private static final String AUTODETECT_LAYOUT = "autodetectLayout";
+    private static final String ADAPTIVE_KEYBOARD_ENABLED = "adaptiveKeyboardEnabled";
     private static final String PHYSICAL_KEYBOARD_MODE = "physicalKeyboardMode";
     private static final String FLOATING_KEYBOARD = "floatingKeyboard";
     private static final String HIDE_ACTIVATE_KEYBOARD = "hideActivateKeyboard";
@@ -131,6 +132,16 @@ public final class LeanKeyPreferences {
 
     public boolean getAutodetectLayout() {
         return mPrefs.getBoolean(AUTODETECT_LAYOUT, false);
+    }
+
+    // On by default: the keyboard switches to a number, phone, date or email
+    // layout that matches the active input field (see LeanbackUtils.getFieldMode).
+    public boolean isAdaptiveKeyboardEnabled() {
+        return mPrefs.getBoolean(ADAPTIVE_KEYBOARD_ENABLED, true);
+    }
+
+    public void setAdaptiveKeyboardEnabled(boolean enabled) {
+        mPrefs.edit().putBoolean(ADAPTIVE_KEYBOARD_ENABLED, enabled).apply();
     }
 
     public boolean isPhysicalKeyboardMode() {

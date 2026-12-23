@@ -113,4 +113,6 @@
     <string name="size_normal">Normal</string>
     <string name="size_large">Large</string>
     <string name="size_xlarge">Extra large</string>
+    <string name="adaptive_keyboard">Aðlaga lyklaborð að reit</string>
+    <string name="adaptive_keyboard_desc">Skiptir sjálfkrafa í talna-, síma-, dagsetningar- eða netfangalyklaborð fyrir virka reitinn</string>
 </resources>

@@ -117,4 +117,6 @@
     <string name="reset_floating_position">Скинути позицію клавіатури</string>
     <string name="floating_position_reset">Позицію клавіатури скинуто</string>
     <string name="floating_keyboard_applies_hint">Застосується, коли клавіатура відкриється наступного разу</string>
+    <string name="adaptive_keyboard">Адаптація клавіатури</string>
+    <string name="adaptive_keyboard_desc">Автоматично добирає цифрову, телефонну, дату або поштову розкладку під активне поле</string>
 </resources>

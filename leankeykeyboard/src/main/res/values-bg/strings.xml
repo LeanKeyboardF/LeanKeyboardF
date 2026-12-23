@@ -113,4 +113,6 @@
     <string name="size_normal">Normal</string>
     <string name="size_large">Large</string>
     <string name="size_xlarge">Extra large</string>
+    <string name="adaptive_keyboard">Адаптиране на клавиатурата към полето</string>
+    <string name="adaptive_keyboard_desc">Автоматично избира цифрова, телефонна, дата или имейл клавиатура според активното поле</string>
 </resources>

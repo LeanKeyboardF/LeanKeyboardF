@@ -71,20 +71,26 @@ public class LeanbackSuggestionsFactory {
 
     public void onStartInput(EditorInfo info) {
         mMode = MODE_DEFAULT;
+        if (info == null) {
+            return;
+        }
         if ((info.inputType & InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE) != 0) {
             mMode = MODE_AUTO_COMPLETE;
         }
 
         switch (LeanbackUtils.getInputTypeClass(info)) {
             case InputType.TYPE_CLASS_TEXT:
-                switch (LeanbackUtils.getInputTypeVariation(info)) {
-                    case InputType.TYPE_DATETIME_VARIATION_TIME:
-                    case InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS:
-                        mMode = MODE_DOMAIN;
-                        return;
-                    default:
-                        return;
+                int variation = LeanbackUtils.getInputTypeVariation(info);
+                // Email-address fields get domain suggestions. This used to
+                // check TYPE_DATETIME_VARIATION_TIME (the same value as
+                // TYPE_TEXT_VARIATION_EMAIL_ADDRESS, named by mistake) and
+                // still covered WEB_EMAIL_ADDRESS; both email variations
+                // are checked explicitly now.
+                if (variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+                        || variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS) {
+                    mMode = MODE_DOMAIN;
                 }
+                return;
             default:
         }
     }

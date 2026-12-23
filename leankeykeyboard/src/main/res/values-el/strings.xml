@@ -113,4 +113,6 @@
     <string name="size_normal">Normal</string>
     <string name="size_large">Large</string>
     <string name="size_xlarge">Extra large</string>
+    <string name="adaptive_keyboard">Προσαρμογή πληκτρολογίου στο πεδίο</string>
+    <string name="adaptive_keyboard_desc">Επιλέγει αυτόματα πληκτρολόγιο αριθμών, τηλεφώνου, ημερομηνίας ή email για το ενεργό πεδίο</string>
 </resources>

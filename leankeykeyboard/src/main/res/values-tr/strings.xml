@@ -113,4 +113,6 @@
     <string name="size_normal">Normal</string>
     <string name="size_large">Large</string>
     <string name="size_xlarge">Extra large</string>
+    <string name="adaptive_keyboard">Klavyeyi alana uyarlama</string>
+    <string name="adaptive_keyboard_desc">Etkin alana göre sayı, telefon, tarih veya e-posta klavyesine otomatik geçer</string>
 </resources>

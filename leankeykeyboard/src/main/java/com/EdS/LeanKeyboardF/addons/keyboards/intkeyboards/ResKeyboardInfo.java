@@ -23,6 +23,9 @@ public class ResKeyboardInfo implements KeyboardInfo {
         String[] langs = ctx.getResources().getStringArray(R.array.additional_languages);
         for (final String langPair : langs) {
             String[] pairs = langPair.split("\\|");
+            if (pairs.length < 2) {
+                continue;
+            }
             final String langName = pairs[0];
             final String langCode = pairs[1];
             final boolean isAzerty = pairs.length >= 3 && "azerty".equals(pairs[2]);
@@ -36,7 +39,6 @@ public class ResKeyboardInfo implements KeyboardInfo {
             syncWithPrefs(ctx, info);
             result.add(info);
         }
-        sNeedUpdate = false;
         return result;
     }
 
@@ -62,8 +64,14 @@ public class ResKeyboardInfo implements KeyboardInfo {
         editor.apply();
     }
 
+    // Read-and-clear: the flag must survive getAllKeyboardInfos() calls
+    // made by the settings UI (KeyboardInfoAdapter), otherwise opening the
+    // layout list after toggling a keyboard would eat the "reload needed"
+    // signal before KeyboardManager ever saw it.
     public static boolean needUpdate() {
-        return sNeedUpdate;
+        boolean result = sNeedUpdate;
+        sNeedUpdate = false;
+        return result;
     }
 
     @Override

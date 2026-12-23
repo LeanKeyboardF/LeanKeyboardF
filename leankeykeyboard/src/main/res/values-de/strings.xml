@@ -98,4 +98,6 @@
     <string name="clipboard_buffer_desc">Zuletzt mit dieser Tastatur kopierte oder ausgeschnittene Elemente</string>
     <string name="clear_clipboard_buffer">Löschen</string>
     <string name="clear_clipboard_buffer_message">Zwischenablage geleert</string>
+    <string name="adaptive_keyboard">Tastatur an Feld anpassen</string>
+    <string name="adaptive_keyboard_desc">Schaltet automatisch zur Zahlen-, Telefon-, Datums- oder E-Mail-Tastatur für das aktive Eingabefeld um</string>
 </resources>
