@@ -245,6 +245,16 @@ public class LearningDictionary {
         mPrefs.edit().clear().apply();
     }
 
+    /**
+     * Writes pending learning changes right now and cancels the debounced
+     * timer. Called when the keyboard hides or the service is destroyed, so
+     * words learned in the last half second before a process kill are kept.
+     */
+    public synchronized void flush() {
+        mFlushHandler.removeCallbacks(mFlushRunnable);
+        flushToDisk();
+    }
+
     // Parsed-once caches. A corrupt stored value resets that section and
     // starts from an empty object, same as the old catch-and-reset did.
     private JSONObject wordsJson() {

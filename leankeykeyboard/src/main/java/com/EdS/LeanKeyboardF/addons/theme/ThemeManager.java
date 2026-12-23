@@ -28,6 +28,10 @@ public class ThemeManager {
     private final Context mContext;
     private final RelativeLayout mRootView;
     private final LeanKeyPreferences mPrefs;
+    // Last shift-lock icon resource applied to the keyboard view. The
+    // drawable is re-created on every theme update, so without this the
+    // view would redraw all keys on every keyboard show for no reason.
+    private int mShiftLockResId = Integer.MIN_VALUE;
 
     public ThemeManager(Context context, RelativeLayout rootView) {
         mContext = context;
@@ -254,7 +258,8 @@ public class ThemeManager {
     private void applyShiftDrawable(int resId) {
         LeanbackKeyboardView keyboardView = mRootView.findViewById(R.id.main_keyboard);
 
-        if (keyboardView != null) {
+        if (keyboardView != null && resId != mShiftLockResId) {
+            mShiftLockResId = resId;
             // resId <= 0 (Default theme, or a theme without its own
             // shift-lock icon - e.g. "light" has none) must CLEAR the
             // previously set drawable, otherwise switching back from a

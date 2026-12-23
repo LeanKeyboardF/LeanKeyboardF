@@ -21,7 +21,6 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewGroup.MarginLayoutParams;
 import android.view.animation.AccelerateInterpolator;
 import android.view.animation.Animation;
 import android.view.animation.DecelerateInterpolator;
@@ -133,6 +132,9 @@ public class LeanbackKeyboardContainer {
     private SpeechLevelSource mSpeechLevelSource;
     private SpeechRecognizer mSpeechRecognizer;
     private RecognizerIntentWrapper mRecognizerIntentWrapper;
+    // Set by the controller: a direct tap on a suggestion (or clipboard
+    // history) button must pick that item.
+    private SuggestionClickListener mSuggestionClickListener;
     private LinearLayout mSuggestions;
     private View mSuggestionsBg;
     private HorizontalScrollView mSuggestionsContainer;
@@ -190,8 +192,12 @@ public class LeanbackKeyboardContainer {
         @Override
         public void onAnimationStart(Animator animation) {
             mVoiceButtonView.showNotListening();
-            mSpeechRecognizer.cancel();
-            mSpeechRecognizer.setRecognitionListener(null);
+            // The container may already have been destroyed (view rebuilt
+            // while the voice overlay was closing), which sets this to null.
+            if (mSpeechRecognizer != null) {
+                mSpeechRecognizer.cancel();
+                mSpeechRecognizer.setRecognitionListener(null);
+            }
         }
     };
 
@@ -551,6 +557,7 @@ public class LeanbackKeyboardContainer {
     private void setKbFocus(final KeyFocus focus, final boolean forceFocusChange, final boolean animate) {
         boolean clicked = true;
         if (!focus.equals(mCurrKeyInfo) || forceFocusChange) {
+            boolean wasVoice = mCurrKeyInfo.type == KeyFocus.TYPE_VOICE;
             LeanbackKeyboardView prevView = mPrevView;
             mPrevView = null;
             boolean overestimateWidth = false;
@@ -605,6 +612,10 @@ public class LeanbackKeyboardContainer {
                     && mCurrKeyInfo.type != KeyFocus.TYPE_MAIN
                     && mCurrKeyInfo.type != KeyFocus.TYPE_ACTION)) {
                 mRowAnchorY = focus.rect.centerY();
+            }
+            if (wasVoice && focus.type != KeyFocus.TYPE_VOICE) {
+                // Focus left the microphone button: restore its normal icon.
+                mVoiceButtonView.setMicFocused(false);
             }
             mCurrKeyInfo.set(focus);
         }
@@ -1066,10 +1077,14 @@ public class LeanbackKeyboardContainer {
                     boolean right = (direction & DIRECTION_RIGHT) != 0;
 
                     if (left || right) {
-                        offsetRect(mRect, mRootView);
-                        MarginLayoutParams params = (MarginLayoutParams) mSuggestionsContainer.getLayoutParams();
-                        int leftCalc = mRect.left + params.leftMargin;
-                        int rightCalc = mRect.right - params.rightMargin;
+                        // Bounds of the suggestion strip itself. Using the root
+                        // plus the strip's left/right margin ignored the root
+                        // padding and the centred/offset keyboard position, so
+                        // in the floating panel the selector could be clamped
+                        // outside the suggestion row.
+                        offsetRect(mRect, mSuggestionsContainer);
+                        int leftCalc = mRect.left;
+                        int rightCalc = mRect.right;
                         int focusIdx = startFocus.index;
                         byte delta;
                         if (left) {
@@ -1147,15 +1162,42 @@ public class LeanbackKeyboardContainer {
     }
 
     public void destroy() {
+        stopVoiceRecognition();
+
         if (mSpeechRecognizer != null) {
             try {
-                mSpeechRecognizer.cancel();
-                mSpeechRecognizer.setRecognitionListener(null);
                 mSpeechRecognizer.destroy();
             } catch (RuntimeException ignored) {
                 // recognizer service may already be gone
             }
             mSpeechRecognizer = null;
+        }
+
+        // The fallback voice activity keeps the callback in a static field:
+        // drop it so a destroyed keyboard never receives a late result.
+        if (mRecognizerIntentWrapper != null) {
+            mRecognizerIntentWrapper.clearListener();
+        }
+    }
+
+    /**
+     * Stops speech input at once, without the closing animation. Called when
+     * the keyboard hides or a new field starts while voice input is still
+     * listening: the old recognizer must not deliver its result into the new
+     * field or show an error toast after the keyboard is gone.
+     */
+    public void stopVoiceRecognition() {
+        if (mVoiceAnimator != null) {
+            mVoiceAnimator.cancel();
+        }
+
+        if (mSpeechRecognizer != null) {
+            try {
+                mSpeechRecognizer.cancel();
+                mSpeechRecognizer.setRecognitionListener(null);
+            } catch (RuntimeException ignored) {
+                // recognizer service may already be gone
+            }
         }
     }
 
@@ -1350,6 +1392,11 @@ public class LeanbackKeyboardContainer {
     }
 
     public void resetVoice() {
+        // A new field must not inherit a still-listening recognizer or a
+        // microphone stuck in the listening icon/state from the old one.
+        stopVoiceRecognition();
+        mVoiceButtonView.showNotListening();
+        mVoiceButtonView.setMicFocused(false);
         mMainKeyboardView.setAlpha(mAlphaIn);
         mActionButtonView.setAlpha(mAlphaIn);
         // The voice enter-animation hides the clipboard column as well
@@ -1459,6 +1506,14 @@ public class LeanbackKeyboardContainer {
 
     public void setVoiceListener(VoiceListener listener) {
         mVoiceListener = listener;
+    }
+
+    public void setSuggestionClickListener(SuggestionClickListener listener) {
+        mSuggestionClickListener = listener;
+    }
+
+    public interface SuggestionClickListener {
+        void onSuggestionClick(int index);
     }
 
     public void startVoiceRecording() {
@@ -1604,6 +1659,16 @@ public class LeanbackKeyboardContainer {
             Button suggestion = mSuggestions.getChildAt(oldCount).findViewById(R.id.text);
             suggestion.setText(suggestions.get(oldCount));
             suggestion.setContentDescription(suggestions.get(oldCount));
+            // The button is clickable, so a tap on it was consumed and did
+            // nothing (the root touch handler never saw it). Give it a real
+            // click listener; the view keeps its position, so the captured
+            // index stays correct when the list is reused.
+            final int suggestionIndex = oldCount;
+            suggestion.setOnClickListener(v -> {
+                if (mSuggestionClickListener != null) {
+                    mSuggestionClickListener.onSuggestionClick(suggestionIndex);
+                }
+            });
         }
 
         if (getCurrFocus().type == KeyFocus.TYPE_SUGGESTION) {
@@ -1909,6 +1974,12 @@ public class LeanbackKeyboardContainer {
                 }
             });
             mValueAnimator.start();
+        }
+
+        void cancel() {
+            mValueAnimator.cancel();
+            mValueAnimator.removeAllListeners();
+            mValueAnimator.removeAllUpdateListeners();
         }
 
         void startEnterAnimation() {

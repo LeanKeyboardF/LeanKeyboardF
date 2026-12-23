@@ -15,6 +15,17 @@ public class RecognizerIntentWrapper {
         mCallback = callback;
     }
 
+    /**
+     * Drops the listener and the pending static callback, so a destroyed
+     * keyboard does not receive the result of a voice activity still open.
+     */
+    public void clearListener() {
+        if (mCallback != null && RecognizerIntentActivity.sCallback == mCallback) {
+            RecognizerIntentActivity.sCallback = null;
+        }
+        mCallback = null;
+    }
+
     public void startListening() {
         if (mCallback != null) {
             RecognizerIntentActivity.sCallback = mCallback;

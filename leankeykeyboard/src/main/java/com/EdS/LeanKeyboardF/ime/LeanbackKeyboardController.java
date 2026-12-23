@@ -35,7 +35,6 @@ public class LeanbackKeyboardController implements LeanbackKeyboardContainer.Voi
     private static final String TAG = "LbKbController";
     public static final String TAG_GO = "Go";
     private boolean mClickConsumed;
-    private long mLastClickTime;
     private LeanbackKeyboardContainer mContainer;
     private InputMethodService mContext;
     private DoubleClickDetector mDoubleClickDetector;
@@ -178,13 +177,7 @@ public class LeanbackKeyboardController implements LeanbackKeyboardContainer.Voi
                     mInputListener.onEntry(InputListener.ENTRY_TYPE_CLIPBOARD, focus.index, null);
                     return;
                 case KeyFocus.TYPE_SUGGESTION:
-                    if (mContainer.isShowingClipboardBuffer()) {
-                        CharSequence fullText = mContainer.getClipboardBufferText(focus.index);
-                        mInputListener.onEntry(InputListener.ENTRY_TYPE_BUFFER_SUGGESTION, focus.index, fullText);
-                        mContainer.hideClipboardBuffer();
-                    } else {
-                        mInputListener.onEntry(InputListener.ENTRY_TYPE_SUGGESTION, 0, mContainer.getSuggestionText(focus.index));
-                    }
+                    commitSuggestion(focus.index);
                     return;
                 default:
                     Key key = mContainer.getKey(focus.type, focus.index);
@@ -203,6 +196,18 @@ public class LeanbackKeyboardController implements LeanbackKeyboardContainer.Voi
                         handleCommitKeyboardKey(code, key.label);
                     }
             }
+        }
+    }
+
+    // Picks suggestion / clipboard-history item `index`. Used both by the
+    // D-pad focus path (commitKey) and by a direct tap on the item.
+    private void commitSuggestion(int index) {
+        if (mContainer.isShowingClipboardBuffer()) {
+            CharSequence fullText = mContainer.getClipboardBufferText(index);
+            mInputListener.onEntry(InputListener.ENTRY_TYPE_BUFFER_SUGGESTION, index, fullText);
+            mContainer.hideClipboardBuffer();
+        } else {
+            mInputListener.onEntry(InputListener.ENTRY_TYPE_SUGGESTION, 0, mContainer.getSuggestionText(index));
         }
     }
 
@@ -552,17 +557,6 @@ public class LeanbackKeyboardController implements LeanbackKeyboardContainer.Voi
         }
 
         return false;
-    }
-
-    private boolean isDoubleClick() {
-        long currTimeMS = System.currentTimeMillis();
-        long lastTime = mLastClickTime;
-        if (mLastClickTime != 0L && currTimeMS - lastTime <= (long) 300) {
-            return true;
-        } else {
-            mLastClickTime = currTimeMS;
-            return false;
-        }
     }
 
     private boolean isEnterKey(int keyCode) {
@@ -994,6 +988,12 @@ public class LeanbackKeyboardController implements LeanbackKeyboardContainer.Voi
                     break;
                 }
 
+                if (mContainer.isVoiceVisible()) {
+                    // Voice overlay is up. Do not hit-test the hidden keys under
+                    // the finger: a tap there used to type a hidden letter.
+                    break;
+                }
+
                 moveSelectorToPoint(event.getX(), event.getY());
                 fakeClickDown();
                 beginLongClickCountdown();
@@ -1008,14 +1008,20 @@ public class LeanbackKeyboardController implements LeanbackKeyboardContainer.Voi
                     break;
                 }
 
+                if (mContainer.isVoiceVisible()) {
+                    // Same as OK / Right with a remote: a tap cancels voice input.
+                    mClickConsumed = true;
+                    mContainer.cancelVoiceRecording();
+                    break;
+                }
+
                 if (!mClickConsumed) {
                     mClickConsumed = true;
-                    if (isDoubleClick()) {
-                        mContainer.onKeyLongPress();
-                        fakeLongClickUp();
-                        break;
-                    }
-
+                    // A tap always commits the focused key; only the long-press
+                    // countdown above opens the popup. The old double-tap check
+                    // was based on time only, so typing any two characters in
+                    // under 300 ms (like "ll" or "12") opened a popup instead
+                    // of typing the second character.
                     view.performClick();
                 }
 
@@ -1040,7 +1046,17 @@ public class LeanbackKeyboardController implements LeanbackKeyboardContainer.Voi
 
     @Override
     public void onVoiceResult(String result) {
+        // Close the voice overlay for every voice source. The fallback
+        // RecognizerIntent path does not go through MyVoiceRecognitionListener
+        // (whose onResults closes it), so the overlay used to stay up.
+        mContainer.cancelVoiceRecording();
         mInputListener.onEntry(InputListener.ENTRY_TYPE_VOICE, 0, result);
+    }
+
+    public void stopVoiceRecognition() {
+        if (mContainer != null) {
+            mContainer.stopVoiceRecognition();
+        }
     }
 
     @Override
@@ -1053,6 +1069,7 @@ public class LeanbackKeyboardController implements LeanbackKeyboardContainer.Voi
 
     public void setKeyboardContainer(LeanbackKeyboardContainer container) {
         mContainer = container;
+        container.setSuggestionClickListener(this::commitSuggestion);
         container.getView().addOnLayoutChangeListener(mOnLayoutChangeListener);
     }
 

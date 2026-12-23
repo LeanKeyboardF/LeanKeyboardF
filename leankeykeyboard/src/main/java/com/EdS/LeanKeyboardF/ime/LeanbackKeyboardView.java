@@ -321,7 +321,7 @@ public class LeanbackKeyboardView extends FrameLayout {
 
     public boolean dismissMiniKeyboard() {
         boolean dismiss = false;
-        if (mMiniKeyboardOnScreen) {
+        if (mMiniKeyboardOnScreen && mKeyboard != null) {
             mMiniKeyboardOnScreen = false;
             setKeys(mKeyboard.getKeys());
             invalidateAllKeys();
@@ -493,9 +493,16 @@ public class LeanbackKeyboardView extends FrameLayout {
 
             for (int i = 0; i < totalAccentKeys; ++i) {
                 Key accentKey = accentKeys.get(i);
-                accentKey.x = mKeys[baseIndex + i].key.x;
-                accentKey.y = mKeys[baseIndex + i].key.y;
-                accentKey.edgeFlags = mKeys[baseIndex + i].key.edgeFlags;
+                Key baseKey = mKeys[baseIndex + i].key;
+                accentKey.x = baseKey.x;
+                accentKey.y = baseKey.y;
+                // The base key may be scaled (large size / narrow screen):
+                // the popup key must fill the same cell, not its own
+                // unscaled size from the popup layout.
+                accentKey.width = baseKey.width;
+                accentKey.height = baseKey.height;
+                accentKey.gap = baseKey.gap;
+                accentKey.edgeFlags = baseKey.edgeFlags;
                 mKeys[baseIndex + i].key = accentKey;
                 mKeys[baseIndex + i].isInMiniKb = true;
                 KeyHolder holder = mKeys[baseIndex + i];
@@ -614,6 +621,9 @@ public class LeanbackKeyboardView extends FrameLayout {
         // The old focus index/view pointed at the previous keyboard's views.
         mFocusIndex = -1;
         mCurrentFocusView = null;
+        // A popup row belongs to the previous keyboard: its keys are gone.
+        mMiniKeyboardOnScreen = false;
+        mBaseMiniKbIndex = -1;
         setKeys(mKeyboard.getKeys());
         int state = mShiftState;
         mShiftState = -1;
@@ -659,11 +669,17 @@ public class LeanbackKeyboardView extends FrameLayout {
     }
 
     public void setCapsLockDrawable(Drawable drawable) {
-        mCustomCapsLockDrawable = drawable;
+        if (mCustomCapsLockDrawable != drawable) {
+            mCustomCapsLockDrawable = drawable;
+            invalidateAllKeys();
+        }
     }
 
     public void setKeyTextColor(int color) {
-        mKeyTextColor = color;
+        if (mKeyTextColor != color) {
+            mKeyTextColor = color;
+            invalidateAllKeys();
+        }
     }
 
     // Toggled by the "Буфер" key (KEYCODE_CLIPBOARD): while active, that

@@ -24,7 +24,10 @@ public class LeanbackUtils {
         if (info == null) {
             return EditorInfo.IME_ACTION_NONE;
         }
-        return info.imeOptions & (EditorInfo.IME_FLAG_NO_ENTER_ACTION | EditorInfo.IME_MASK_ACTION);
+        // Only the action field: keeping the IME_FLAG_NO_ENTER_ACTION bit
+        // in the result made every switch on IME_ACTION_* miss and fall
+        // back to the default label for fields that set that flag.
+        return info.imeOptions & EditorInfo.IME_MASK_ACTION;
     }
 
     public static final int FIELD_MODE_TEXT = 0;

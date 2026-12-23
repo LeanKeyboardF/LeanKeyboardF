@@ -144,6 +144,8 @@ public class LeanbackImeService extends KeyMapperImeService {
             mKeyboardController.onDestroy();
         }
 
+        LearningDictionary.instance(this).flush();
+
         super.onDestroy();
     }
 
@@ -476,13 +478,21 @@ public class LeanbackImeService extends KeyMapperImeService {
                     break;
                 case InputListener.ENTRY_TYPE_SUGGESTION:
                 case InputListener.ENTRY_TYPE_VOICE:
-                    if (text == null) {
-                        // A stale or empty suggestion cell - nothing to insert.
+                    if (text == null || text.length() == 0) {
+                        // A stale or empty suggestion cell, or an empty speech
+                        // result - nothing to insert, and the word under the
+                        // cursor must not be deleted for it.
                         updateSuggestions = false;
                         break;
                     }
                     clearSuggestionsDelayed();
-                    if (!mSuggestionsFactory.shouldSuggestionsAmend()) {
+                    // Domain completion (email addresses) only applies to a
+                    // picked suggestion. A voice result is ordinary text: going
+                    // through that branch used to delete everything after "@"
+                    // and put the whole recognised phrase there as a domain.
+                    boolean amendDomain = type == InputListener.ENTRY_TYPE_SUGGESTION
+                            && mSuggestionsFactory.shouldSuggestionsAmend();
+                    if (!amendDomain) {
                         // Only delete the current word being replaced -
                         // getCharLengthBeforeCursor/AfterCursor return up
                         // to 1000 characters around the cursor (i.e.
@@ -841,7 +851,18 @@ public class LeanbackImeService extends KeyMapperImeService {
     public void onFinishInputView(boolean finishingInput) {
         super.onFinishInputView(finishingInput);
         sendBroadcast(new Intent(IME_CLOSE));
+        // Stop speech input that is still listening: its result would
+        // otherwise be typed into whatever field opens next.
+        if (mKeyboardController != null) {
+            mKeyboardController.stopVoiceRecognition();
+        }
+        // Drop a pending delayed refresh so it cannot repopulate suggestions
+        // after the view was cleared and hidden.
+        mHandler.removeMessages(MSG_SUGGESTIONS_CLEAR);
         mSuggestionsFactory.clearSuggestions();
+        // Learn Keyboard writes are debounced; flush them now so they survive
+        // the process being killed after the keyboard closes.
+        LearningDictionary.instance(this).flush();
 
         // NOTE: Trying to fix kbd without UI bug (telegram)
         reInitKeyboard();
@@ -862,6 +883,14 @@ public class LeanbackImeService extends KeyMapperImeService {
 
     @Override
     public void onInitializeInterface() {
+        // A previous controller/container can exist here on a configuration
+        // change or when the interface is rebuilt for a changed setting.
+        // Release its speech recognizer and pending callbacks before
+        // replacing it, otherwise a new one leaks on every rebuild.
+        if (mKeyboardController != null) {
+            mKeyboardController.onDestroy();
+        }
+
         mKeyboardController = new LeanbackKeyboardController(this, mInputListener);
         mEnterSpaceBeforeCommitting = false;
         mSuggestionsFactory = new LeanbackSuggestionsFactory(this, MAX_SUGGESTIONS);
@@ -1210,6 +1239,7 @@ public class LeanbackImeService extends KeyMapperImeService {
             onInitializeInterface();
             mInputView = createInputView();
             setInputView(mInputView);
+            mInputView.requestFocus();
 
             // The controller, container and suggestions factory were just
             // rebuilt as fresh objects. Hand them the current field again,
